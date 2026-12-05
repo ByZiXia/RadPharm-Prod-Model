@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>放射性药物需求估算器</title>
+<title>Radiopharmaceutical Demand Estimator</title>
 <style>
   :root{
     --bg:#f3f6fa; --card:#ffffff;
@@ -29,21 +29,16 @@
 
   /* ===== 页头与全局参数 ===== */
   header.site{padding:26px 0 0}
-  .brand-row{display:flex; justify-content:space-between; align-items:flex-start; gap:16px}
+  .brand-row{display:flex; justify-content:space-between; align-items:flex-start; gap:10px 16px; flex-wrap:wrap}
   .brand h1{margin:0; font-size:25px; font-weight:800; letter-spacing:.3px}
-  .lang-switch{display:inline-flex; gap:4px; background:#e4eaf3; padding:3px; border-radius:10px; flex:none; margin-top:4px}
-  .lang-switch button{border:none; background:transparent; padding:5px 14px; border-radius:8px;
-    cursor:pointer; font-family:inherit; font-size:13px; color:var(--muted)}
-  .lang-switch button.active{background:var(--card); color:var(--primary); font-weight:700;
-    box-shadow:0 1px 3px rgba(21,36,54,.18)}
   .settings{display:flex; gap:14px; flex-wrap:wrap; margin-top:16px}
   .setting{
     background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
     box-shadow:var(--shadow); padding:14px 18px; flex:1 1 0; min-width:280px;
     display:flex; flex-direction:column; gap:8px;
   }
-  /* 两张参数卡 flex-basis 相同 → 等宽；配合父级 stretch 也就等高 */
-  .setting-compact,.setting-main{flex:1 1 0; min-width:280px}
+  /* 三张参数卡 flex-basis 相同 → 等宽；配合父级 stretch 也就等高 */
+  .setting-compact,.setting-main,.setting-cov{flex:1 1 0; min-width:280px}
   .setting>label{font-size:12px; font-weight:700; color:var(--muted); letter-spacing:.6px}
   .lbl-in{font-size:12.5px; font-weight:700; color:var(--muted); white-space:nowrap}
   .ctrl{display:flex; align-items:center; gap:10px; flex-wrap:wrap}
@@ -58,9 +53,10 @@
   .hu input{-moz-appearance:textfield;appearance:textfield}
   .hu em{font-style:normal; font-size:11px; color:var(--muted)}
   /* 卡片内给药公式行 */
-  .fb-line{font-size:14px; font-weight:600}
+  .fb-line{font-size:14px; font-weight:600; min-height:37px; display:flex; align-items:center}
   .fb-line input{width:78px; padding:5px 9px; font-size:14px}
-  .fb-eg-line{font-size:12.5px; color:var(--muted)}
+  .fb-eg-line{font-size:12.5px; color:var(--muted); min-height:37px; padding-top:8px}
+  .cov-note{font-size:12.5px; color:var(--muted); min-height:37px; display:flex; align-items:center}
   .fb-eg-line b{color:var(--ok); font-variant-numeric:tabular-nums}
   #set-msg{margin-top:10px}
   #set-msg:empty{display:none}
@@ -80,12 +76,102 @@
   nav.tabs button.active .tb-s{color:var(--muted)}
 
   /* 用法提示与页脚声明 */
-  .howto{margin:14px 0 0; font-size:13px; color:var(--muted)}
-  .howto b{color:var(--ink); font-weight:700}
   footer.site-foot{margin-top:28px; padding-top:14px; border-top:1px solid var(--line);
     font-size:12px; color:var(--faint)}
   .eta-src{font-size:12px; color:var(--faint); margin:6px 0 0}
   .est-note{color:var(--muted)}
+
+  /* ===== 页头 GitHub 图标 ===== */
+  .head-tools{display:flex; align-items:center; gap:10px; flex:none; margin-top:4px}
+  .gh-link{display:inline-flex; align-items:center; justify-content:center; width:34px; height:34px;
+    border-radius:10px; color:var(--faint); background:#e4eaf3; flex:none}
+  .gh-link:hover{color:var(--ink); background:#d8e1ee}
+  .gh-link svg{width:19px; height:19px; fill:currentColor}
+
+  /* ===== 参数卡：覆盖目标与质控损耗 ===== */
+  #set-isotope{width:100px}
+  #set-unit{width:76px}
+  .ctrl.tight{gap:8px}
+  /* 质控损耗紧随单位下拉框（数值按所选单位）；标签短写，符号 ε̄(0) 放在悬停提示里，保证一行放得下 */
+  .eps-grp{display:inline-flex; align-items:center; gap:5px; margin-left:10px; white-space:nowrap}
+  .eps-grp input{width:78px; padding:6px 8px; font-size:14px}
+  .eps-grp .unit{color:var(--faint); font-size:13.5px}
+  .seg{display:inline-flex; gap:2px; background:#eef2f8; padding:3px; border-radius:10px; flex-wrap:wrap}
+  .seg button{border:none; background:transparent; padding:3px 12px; border-radius:8px; cursor:pointer;
+    font-family:inherit; font-size:13.5px; color:var(--muted); white-space:nowrap}
+  .seg button.active{background:#fff; color:var(--primary); font-weight:700;
+    box-shadow:0 1px 3px rgba(21,36,54,.18)}
+  .cov-custom{display:inline-flex; align-items:center; gap:4px; padding:0 8px; border-radius:8px;
+    font-size:13.5px; color:var(--muted); cursor:text; white-space:nowrap}
+  .cov-custom.active{background:#fff; color:var(--primary); font-weight:700;
+    box-shadow:0 1px 3px rgba(21,36,54,.18)}
+  .seg .cov-custom input[type=number]{width:58px; height:31px; padding:2px 4px 2px 6px; font-size:13.5px; font-weight:600;
+    text-align:right; border-color:transparent; border-radius:6px}
+  .cov-custom.active input{border-color:var(--line-strong)}
+  /* 三张卡同一节律：标题行 / 主控件行（37 px）/ 说明行（37 px），逐行对齐，并等宽等高 */
+  .setting-cov .seg{align-self:flex-start}
+  /* 三张卡并排需 1130px 以上（第一张卡一行要放「单位 + 质控损耗」）；更窄时两张并排、覆盖目标卡独占一行；再窄单列 */
+  @media (max-width:1129px){
+    .settings{display:grid; grid-template-columns:1fr 1fr}
+    .setting-cov{grid-column:1 / -1}
+  }
+  @media (max-width:699px){
+    .settings{grid-template-columns:1fr}
+    .setting-cov{grid-column:auto}
+  }
+
+  /* ===== 权衡图：注射明细卡右栏；样式同正文图 6（上下两块共用中间的横轴：上为平均相对残余·左轴，下为未覆盖批次数·右轴） ===== */
+  .tradeoff svg{width:100%; height:auto; display:block}
+  .tradeoff.clickable svg{cursor:crosshair}
+  .tf-tip{position:fixed; z-index:9; pointer-events:none; background:#152436; color:#fff;
+    font-size:12px; line-height:1.5; padding:6px 10px; border-radius:7px; white-space:nowrap;
+    box-shadow:0 4px 14px rgba(21,36,54,.25); font-variant-numeric:tabular-nums}
+
+  /* ===== 仿真演示：页面底部的独立板块 ===== */
+  .sim-card{margin-top:16px}
+  .sim-title-row{display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; margin-bottom:6px}
+  .sim-title-row h2{margin:0}
+  .sim-title-row .sim-sub{font-size:14.5px; font-weight:700; color:var(--ink)}
+  .sim-intro{font-size:13.5px; color:var(--muted); margin:0 0 14px; max-width:1000px}
+  .sim-ctrls{display:flex; flex-wrap:wrap; gap:12px 24px; align-items:flex-start; margin-bottom:4px}
+  .sim-ctrls .field{margin-bottom:0}
+  .sim-ctrls input[type=number]{width:78px}
+  .sim-beta-row{display:flex; flex-wrap:wrap; align-items:center; gap:2px 10px; min-height:37px}
+  .sim-beta-row input[type=range]{width:190px; max-width:44vw; accent-color:var(--primary)}
+  .sim-beta-val{font-size:13.5px; font-weight:600; font-variant-numeric:tabular-nums}
+  .sim-btns{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:12px 0}
+  .sim-btns .sep{width:1px; height:22px; background:var(--line-strong); margin:0 4px}
+  .sim-src{font-size:12.5px; color:var(--muted); margin-left:auto; text-align:right}
+  .btn[disabled]{opacity:.45; cursor:not-allowed}
+  .sim-top{display:grid; grid-template-columns:344px minmax(0,1fr); gap:14px; align-items:stretch}
+  .sim-box{border:1px solid var(--line); border-radius:12px; background:#fbfcfe; padding:10px 12px; min-width:0}
+  .sim-box h3{margin:0 0 6px; font-size:12px; font-weight:700; color:var(--faint); letter-spacing:1.5px}
+  .sim-box svg{width:100%; height:auto; display:block}
+  /* 逐例图按容器宽度绘制（字不缩放）；手机上窄于最小宽度时框内横向滑动，患者多时纵向滑动 */
+  .sim-gantt{overflow:auto; max-height:600px}
+  .sim-gantt svg{min-width:560px}
+  .sim-legend{display:flex; flex-wrap:wrap; gap:4px 14px; font-size:12px; color:var(--muted); margin:6px 2px 0}
+  .sw{display:inline-block; width:10px; height:10px; margin-right:5px; vertical-align:-1px}
+  .sw-early,.sw-ontime,.sw-late{border-radius:50%}
+  .sw-early{background:#1e9e5a}
+  .sw-ontime{background:#8fa3bd}
+  .sw-late{background:#d9821b}
+  .sw-plan{width:0; height:0; border-left:5px solid transparent; border-right:5px solid transparent;
+    border-top:7px solid #93a7c0; border-radius:0; vertical-align:0}
+  .sw-ghost{border:1.5px dashed #9db0c6; background:#eef2f8; border-radius:3px}
+  .sw-bar{background:#17539e; border-radius:3px}
+  .sim-stats{display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; margin:14px 0 0}
+  .sim-stat{border:1px solid var(--line); border-radius:12px; padding:10px 14px; background:#fbfcfe}
+  .sim-stat .k{font-size:12px; color:var(--muted)}
+  .sim-stat .v{font-size:18px; font-weight:800; color:var(--primary); font-variant-numeric:tabular-nums}
+  .sim-stat .v.late{color:#c26a0c}
+  .sim-stat .v.early{color:var(--ok)}
+  .sim-stat .v.short{color:var(--err)}
+  /* 逐例图栏窄于其最小宽度（约 1000px 以下）时，现场移到逐例图上方 */
+  @media (max-width:1000px){
+    .sim-top{grid-template-columns:1fr}
+    .sim-scene svg{max-width:420px; margin:0 auto}
+  }
 
   section.panel{display:none; margin-top:4px}
   section.panel.active{display:block}
@@ -166,13 +252,14 @@
 
   /* ===== 注射明细 ===== */
   .detail-card{margin-top:16px}
-  .detail-flex{display:flex; gap:18px; align-items:flex-start; flex-wrap:wrap}
-  .detail-flex .table-wrap{flex:1 1 300px; margin:0}
-  #detail-chart{flex:1 1 280px; min-width:250px}
-  #detail-chart svg{width:100%; height:auto; display:block}
+  /* 左表与右栏（权衡图）等高：右栏较矮时表格被拉高对齐；行数多时上限取右栏高度，在表内滚动 */
+  .detail-flex{display:flex; gap:18px; align-items:stretch; flex-wrap:wrap}
+  .detail-flex .table-wrap{flex:1 1 300px; margin:0; display:flex; flex-direction:column}
+  /* 右栏只有权衡图；高度取自身内容，不被左侧表格拉高 */
+  .detail-right{flex:1 1 300px; min-width:280px; align-self:flex-start}
   .table-wrap{max-height:420px; overflow:auto; border:1px solid var(--line);
     border-radius:12px; margin:0 0 12px}
-  .table-wrap table{width:100%; border-collapse:collapse; font-size:13.5px; font-variant-numeric:tabular-nums}
+  .table-wrap table{width:100%; border-collapse:collapse; font-size:13.5px; font-variant-numeric:tabular-nums; flex:1 0 auto}
   .table-wrap th{position:sticky; top:0; background:#f6f9fc; color:var(--muted); font-weight:600;
     text-align:right; padding:7px 12px; border-bottom:1px solid var(--line); white-space:nowrap}
   .table-wrap th:first-child,.table-wrap td:first-child{text-align:center}
@@ -190,272 +277,330 @@
 <header class="site">
   <div class="brand-row">
     <div class="brand">
-      <h1 data-i18n="app.title">放射性药物需求估算器</h1>
+      <h1 data-i18n="app.title">Radiopharmaceutical Demand Estimator</h1>
     </div>
-    <div class="lang-switch">
-      <button data-lang="zh" class="active">中文</button>
-      <button data-lang="en">English</button>
+    <div class="head-tools">
+      <a class="gh-link" href="https://github.com/ByZiXia/RadPharm-Prod-Model" target="_blank" rel="noopener" aria-label="GitHub" data-i18n-aria="gh.label" data-i18n-title="gh.label">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8"/></svg>
+      </a>
     </div>
   </div>
   <div class="settings">
     <div class="setting setting-compact">
+      <label data-i18n="set.title">Global settings</label>
       <div class="ctrl">
-        <label class="lbl-in" for="set-isotope" data-i18n="set.isotope">核素</label>
-        <select id="set-isotope" style="width:118px"></select>
+        <label class="lbl-in" for="set-isotope" data-i18n="set.isotope">Nuclide</label>
+        <select id="set-isotope"></select>
         <span id="hl-inline"></span>
       </div>
       <div id="hl-custom" style="display:none">
-        <span class="hu"><input type="number" id="hl-y" step="any" min="0" placeholder="0"><em data-i18n="hl.y">年</em></span>
-        <span class="hu"><input type="number" id="hl-mo" step="any" min="0" placeholder="0"><em data-i18n="hl.mo">月</em></span>
-        <span class="hu"><input type="number" id="hl-d" step="any" min="0" placeholder="0"><em data-i18n="hl.d">日</em></span>
-        <span class="hu"><input type="number" id="hl-h" step="any" min="0" placeholder="0"><em data-i18n="hl.h">时</em></span>
-        <span class="hu"><input type="number" id="hl-mi" step="any" min="0" placeholder="0"><em data-i18n="hl.mi">分</em></span>
-        <span class="hu"><input type="number" id="hl-s" step="any" min="0" placeholder="0"><em data-i18n="hl.s">秒</em></span>
+        <span class="hu"><input type="number" id="hl-y" step="any" min="0" placeholder="0"><em data-i18n="hl.y">y</em></span>
+        <span class="hu"><input type="number" id="hl-mo" step="any" min="0" placeholder="0"><em data-i18n="hl.mo">mo</em></span>
+        <span class="hu"><input type="number" id="hl-d" step="any" min="0" placeholder="0"><em data-i18n="hl.d">d</em></span>
+        <span class="hu"><input type="number" id="hl-h" step="any" min="0" placeholder="0"><em data-i18n="hl.h">h</em></span>
+        <span class="hu"><input type="number" id="hl-mi" step="any" min="0" placeholder="0"><em data-i18n="hl.mi">m</em></span>
+        <span class="hu"><input type="number" id="hl-s" step="any" min="0" placeholder="0"><em data-i18n="hl.s">s</em></span>
       </div>
-      <div class="ctrl">
-        <label class="lbl-in" for="set-unit" data-i18n="set.unit">单位</label>
-        <select id="set-unit" style="width:118px"></select>
+      <div class="ctrl tight">
+        <label class="lbl-in" for="set-unit" data-i18n="set.unit">Unit</label>
+        <select id="set-unit"></select>
+        <span class="eps-grp">
+          <label class="lbl-in" for="set-eps" data-i18n="eps.label" data-i18n-title="eps.title">QC loss</label>
+          <input type="number" id="set-eps" step="any" min="0" value="2.85">
+          <span class="unit eps-unit">mCi</span>
+        </span>
       </div>
     </div>
     <div class="setting setting-main">
-      <label for="set-coeff" data-i18n="coeff.title">每例给药活度</label>
-      <div class="fb-line"><span data-i18n="coeff.pre">= 体重（kg） × </span><input type="number" id="set-coeff" step="0.01" min="0" value="0.11"><span class="unit" id="coeff-unit"> mCi/kg</span></div>
-      <div class="fb-eg-line"><span data-i18n="coeff.egpre">示例：70 kg × </span><b id="fb-coeff">0.11</b><span> = </span><b id="fb-eg">7.70</b><span class="fb-eg-unit"> mCi</span></div>
+      <label for="set-coeff" data-i18n="coeff.title">Activity per patient</label>
+      <div class="fb-line"><span data-i18n="coeff.pre">= body weight (kg) × </span><input type="number" id="set-coeff" step="any" min="0" value="0.11"><span class="unit" id="coeff-unit"> mCi/kg</span></div>
+      <div class="fb-eg-line"><span data-i18n="coeff.egpre">Example: 70 kg × </span><b id="fb-coeff">0.11</b><span> = </span><b id="fb-eg">7.70</b><span class="fb-eg-unit"> mCi</span></div>
+    </div>
+    <div class="setting setting-cov">
+      <label data-i18n="cov.title">Coverage target</label>
+      <div class="seg" id="cov-seg">
+        <button type="button" data-cov="99" class="active">99%</button>
+        <button type="button" data-cov="95">95%</button>
+        <label class="cov-custom" id="cov-custom">
+          <span data-i18n="cov.custom">Custom</span>
+          <input type="number" id="cov-p" step="0.1" min="50" max="100" value="97" inputmode="decimal" aria-label="coverage target %"><span>%</span>
+        </label>
+      </div>
+      <div class="cov-note" data-i18n="cov.note"></div>
     </div>
   </div>
   <div class="msg" id="set-msg"></div>
 </header>
 
-<p class="howto" data-i18n="howto">用法：选一个页签 → 按提示填入数据 → 取「建议装药量」</p>
-
 <nav class="tabs" id="tabs">
   <button class="tab active" data-tab="A">
-    <span class="tb-t" data-i18n="tab.A">策略A · 精准计算</span>
-    <span class="tb-s" data-i18n="tab.A.sub">需要：每人注射时间 + 体重</span>
+    <span class="tb-t" data-i18n="tab.A">Strategy A · Precise</span>
+    <span class="tb-s" data-i18n="tab.A.sub">Needs: injection time + weight per patient</span>
   </button>
   <button class="tab" data-tab="B">
-    <span class="tb-t" data-i18n="tab.B">策略B · 平均剂量</span>
-    <span class="tb-s" data-i18n="tab.B.sub">需要：每人注射时间</span>
+    <span class="tb-t" data-i18n="tab.B">Strategy B · Mean activity</span>
+    <span class="tb-s" data-i18n="tab.B.sub">Needs: injection time per patient</span>
   </button>
   <button class="tab" data-tab="C">
-    <span class="tb-t" data-i18n="tab.C">策略C · 平均时间</span>
-    <span class="tb-s" data-i18n="tab.C.sub">需要：每人体重 + 总时长</span>
+    <span class="tb-t" data-i18n="tab.C">Strategy C · Mean timing</span>
+    <span class="tb-s" data-i18n="tab.C.sub">Needs: weight per patient + total duration</span>
   </button>
   <button class="tab" data-tab="D">
-    <span class="tb-t" data-i18n="tab.D">策略D · 粗略估算</span>
-    <span class="tb-s" data-i18n="tab.D.sub">需要：人数 + 总时长</span>
+    <span class="tb-t" data-i18n="tab.D">Strategy D · Rough estimate</span>
+    <span class="tb-s" data-i18n="tab.D.sub">Needs: patient count + total duration</span>
   </button>
 </nav>
 
-<!-- ============ 策略 A ============ -->
 <section class="panel active" id="panel-A">
   <div class="panel-grid">
     <div class="card">
-      <h2 data-i18n="input.h">输入</h2>
+      <h2 data-i18n="input.h">Input</h2>
       <div class="field" style="max-width:220px">
-        <label for="A-t0"><span data-i18n="t0.label">装药时间</span> <span class="opt" data-i18n="t0.opt.req">（HH:MM *必填）</span></label>
+        <label for="A-t0"><span data-i18n="t0.label">Loading time</span> <span class="opt" data-i18n="t0.opt.req">(required for HH:MM)</span></label>
         <input type="text" id="A-t0" placeholder="07:30" style="width:150px" inputmode="numeric">
       </div>
       <div class="field">
-        <label for="A-data" data-i18n="A.data.label">患者数据（每行一例：注射时间 ＋ 体重 kg）</label>
+        <label for="A-data" data-i18n="A.data.label">Patients (one per line: injection time + weight kg)</label>
         <textarea id="A-data" rows="11" spellcheck="false" data-i18n-ph="A.data.ph"></textarea>
       </div>
       <div class="btnrow">
-        <button class="btn" data-example="A" data-i18n="btn.example">填入示例</button>
-        <button class="btn ghost" data-clear="A" data-i18n="btn.clear">清空</button>
+        <button class="btn" data-example="A" data-i18n="btn.example">Load example</button>
+        <button class="btn ghost" data-clear="A" data-i18n="btn.clear">Clear</button>
       </div>
       <p class="hint" data-i18n="hint.A"></p>
     </div>
     <div class="card">
-      <h2 data-i18n="result.h">结果</h2>
+      <h2 data-i18n="result.h">Results</h2>
       <div class="msg" id="A-msg"></div>
       <div class="result-block recommend" aria-live="polite">
-        <div class="result-label" data-i18n="rec.label">建议装药量</div>
+        <div class="result-label" data-i18n="rec.label">Recommended loading activity</div>
         <div class="result-value"><span id="A-rec">—</span><span class="unit act-unit">mCi</span></div>
         <div class="result-sub" id="A-rec-sub"></div>
         <div class="result-sub est-note" id="A-est-sub"></div>
       </div>
       <div class="field eta-field">
-        <label for="A-eta" data-i18n="eta.label">基础安全系数</label>
+        <label for="A-eta" data-i18n="eta.label">Base safety factor</label>
         <div class="btnrow" style="margin:0">
-          <input type="number" id="A-eta" step="0.01" min="0" value="1.00">
+          <input type="number" id="A-eta" step="any" min="0" value="1.00">
           <button class="btn tiny ghost" data-reset-eta="A"></button>
         </div>
-        <p class="eta-src" data-i18n="eta.src">默认值由本中心历史注射数据校准，其他单位请按自身情况调整。</p>
+        <p class="eta-src" data-i18n="eta.src">Default values are the smallest factors reaching the selected coverage target in this centre’s calibration cohort (n=138). Other sites should recalibrate with local historical data.</p>
       </div>
-      <button class="btn ghost" data-copy="A" data-i18n="copy.btn">复制结果摘要</button>
+      <button class="btn ghost" data-copy="A" data-i18n="copy.btn">Copy summary</button>
     </div>
   </div>
 </section>
 
-<!-- ============ 策略 B ============ -->
 <section class="panel" id="panel-B">
   <div class="panel-grid">
     <div class="card">
-      <h2 data-i18n="input.h">输入</h2>
+      <h2 data-i18n="input.h">Input</h2>
       <div class="inline-fields">
         <div class="field">
-          <label for="B-t0" data-i18n="t0.label">装药时间</label>
+          <label for="B-t0" data-i18n="t0.label">Loading time</label>
           <input type="text" id="B-t0" placeholder="07:30" style="width:150px" inputmode="numeric">
         </div>
         <div class="field">
-          <label for="B-qbar"><span data-i18n="qbar.label">每人平均剂量</span>（<span class="qbar-unit">mCi</span>）</label>
-          <input type="number" id="B-qbar" class="qbar-sync" step="0.01" min="0" value="7.26" style="width:110px">
+          <label for="B-qbar"><span data-i18n="qbar.label">Mean activity per patient</span>（<span class="qbar-unit">mCi</span>）</label>
+          <input type="number" id="B-qbar" class="qbar-sync" step="any" min="0" value="7.2781" style="width:110px">
         </div>
       </div>
       <div class="field">
-        <label for="B-data" data-i18n="B.data.label">患者注射时间（每行一例）</label>
+        <label for="B-data" data-i18n="B.data.label">Injection times (one per line)</label>
         <textarea id="B-data" rows="11" spellcheck="false" data-i18n-ph="B.data.ph"></textarea>
       </div>
       <div class="btnrow">
-        <button class="btn" data-example="B" data-i18n="btn.example">填入示例</button>
-        <button class="btn ghost" data-clear="B" data-i18n="btn.clear">清空</button>
+        <button class="btn" data-example="B" data-i18n="btn.example">Load example</button>
+        <button class="btn ghost" data-clear="B" data-i18n="btn.clear">Clear</button>
       </div>
       <p class="hint" data-i18n="hint.B"></p>
     </div>
     <div class="card">
-      <h2 data-i18n="result.h">结果</h2>
+      <h2 data-i18n="result.h">Results</h2>
       <div class="msg" id="B-msg"></div>
       <div class="result-block recommend" aria-live="polite">
-        <div class="result-label" data-i18n="rec.label">建议装药量</div>
+        <div class="result-label" data-i18n="rec.label">Recommended loading activity</div>
         <div class="result-value"><span id="B-rec">—</span><span class="unit act-unit">mCi</span></div>
         <div class="result-sub" id="B-rec-sub"></div>
         <div class="result-sub est-note" id="B-est-sub"></div>
       </div>
       <div class="field eta-field">
-        <label for="B-eta" data-i18n="eta.label">基础安全系数</label>
+        <label for="B-eta" data-i18n="eta.label">Base safety factor</label>
         <div class="btnrow" style="margin:0">
-          <input type="number" id="B-eta" step="0.01" min="0" value="1.07">
+          <input type="number" id="B-eta" step="any" min="0" value="1.07">
           <button class="btn tiny ghost" data-reset-eta="B"></button>
         </div>
-        <p class="eta-src" data-i18n="eta.src">默认值由本中心历史注射数据校准，其他单位请按自身情况调整。</p>
+        <p class="eta-src" data-i18n="eta.src">Default values are the smallest factors reaching the selected coverage target in this centre’s calibration cohort (n=138). Other sites should recalibrate with local historical data.</p>
       </div>
-      <button class="btn ghost" data-copy="B" data-i18n="copy.btn">复制结果摘要</button>
+      <button class="btn ghost" data-copy="B" data-i18n="copy.btn">Copy summary</button>
     </div>
   </div>
 </section>
 
-<!-- ============ 策略 C ============ -->
 <section class="panel" id="panel-C">
   <div class="panel-grid">
     <div class="card">
-      <h2 data-i18n="input.h">输入</h2>
+      <h2 data-i18n="input.h">Input</h2>
       <div class="inline-fields">
         <div class="field">
-          <label for="C-t0"><span data-i18n="t0.label">装药时间</span> <span class="opt" data-i18n="t0.opt.disp">（选填，仅用于显示钟表时刻）</span></label>
+          <label for="C-t0"><span data-i18n="t0.label">Loading time</span> <span class="opt" data-i18n="t0.opt.disp">(optional, clock display only)</span></label>
           <input type="text" id="C-t0" placeholder="07:30" style="width:150px" inputmode="numeric">
         </div>
         <div class="field">
-          <label for="C-Th" data-i18n="T.label">总时长（装药 → 最后一例注射）</label>
+          <label for="C-Th" data-i18n="T.label">Total duration (loading → last injection)</label>
           <div class="dur-row">
-            <input type="number" id="C-Th" step="1" min="0" data-i18n-ph="dur.phH"><span class="unit" data-i18n="dur.h">时</span>
-            <input type="number" id="C-Tm" step="1" min="0" data-i18n-ph="dur.phM"><span class="unit" data-i18n="dur.m">分</span>
+            <input type="number" id="C-Th" step="1" min="0" data-i18n-ph="dur.phH"><span class="unit" data-i18n="dur.h">h</span>
+            <input type="number" id="C-Tm" step="1" min="0" data-i18n-ph="dur.phM"><span class="unit" data-i18n="dur.m">min</span>
           </div>
         </div>
       </div>
       <div class="field">
-        <label for="C-data" data-i18n="C.data.label">患者体重（每行一例，按注射先后顺序，单位 kg）</label>
+        <label for="C-data" data-i18n="C.data.label">Patient weights (one per line, in injection order, kg)</label>
         <textarea id="C-data" rows="11" spellcheck="false" data-i18n-ph="C.data.ph"></textarea>
       </div>
       <div class="btnrow">
-        <button class="btn" data-example="C" data-i18n="btn.example">填入示例</button>
-        <button class="btn ghost" data-clear="C" data-i18n="btn.clear">清空</button>
+        <button class="btn" data-example="C" data-i18n="btn.example">Load example</button>
+        <button class="btn ghost" data-clear="C" data-i18n="btn.clear">Clear</button>
       </div>
       <p class="hint" data-i18n="hint.C"></p>
     </div>
     <div class="card">
-      <h2 data-i18n="result.h">结果</h2>
+      <h2 data-i18n="result.h">Results</h2>
       <div class="msg" id="C-msg"></div>
       <div class="result-block recommend" aria-live="polite">
-        <div class="result-label" data-i18n="rec.label">建议装药量</div>
+        <div class="result-label" data-i18n="rec.label">Recommended loading activity</div>
         <div class="result-value"><span id="C-rec">—</span><span class="unit act-unit">mCi</span></div>
         <div class="result-sub" id="C-rec-sub"></div>
         <div class="result-sub est-note" id="C-est-sub"></div>
       </div>
       <div class="field eta-field">
-        <label for="C-eta" data-i18n="eta.label">基础安全系数</label>
+        <label for="C-eta" data-i18n="eta.label">Base safety factor</label>
         <div class="btnrow" style="margin:0">
-          <input type="number" id="C-eta" step="0.01" min="0" value="1.15">
+          <input type="number" id="C-eta" step="any" min="0" value="1.15">
           <button class="btn tiny ghost" data-reset-eta="C"></button>
         </div>
-        <p class="eta-src" data-i18n="eta.src">默认值由本中心历史注射数据校准，其他单位请按自身情况调整。</p>
+        <p class="eta-src" data-i18n="eta.src">Default values are the smallest factors reaching the selected coverage target in this centre’s calibration cohort (n=138). Other sites should recalibrate with local historical data.</p>
       </div>
-      <button class="btn ghost" data-copy="C" data-i18n="copy.btn">复制结果摘要</button>
+      <button class="btn ghost" data-copy="C" data-i18n="copy.btn">Copy summary</button>
     </div>
   </div>
 </section>
 
-<!-- ============ 策略 D ============ -->
 <section class="panel" id="panel-D">
   <div class="panel-grid">
     <div class="card">
-      <h2 data-i18n="input.h">输入</h2>
+      <h2 data-i18n="input.h">Input</h2>
       <div class="inline-fields">
         <div class="field">
-          <label for="D-N" data-i18n="N.label">患者人数</label>
+          <label for="D-N" data-i18n="N.label">Number of patients</label>
           <input type="number" id="D-N" step="1" min="1" placeholder="25" style="width:110px">
         </div>
         <div class="field">
-          <label for="D-Th" data-i18n="T.label">总时长（装药 → 最后一例注射）</label>
+          <label for="D-Th" data-i18n="T.label">Total duration (loading → last injection)</label>
           <div class="dur-row">
-            <input type="number" id="D-Th" step="1" min="0" data-i18n-ph="dur.phH"><span class="unit" data-i18n="dur.h">时</span>
-            <input type="number" id="D-Tm" step="1" min="0" data-i18n-ph="dur.phM"><span class="unit" data-i18n="dur.m">分</span>
+            <input type="number" id="D-Th" step="1" min="0" data-i18n-ph="dur.phH"><span class="unit" data-i18n="dur.h">h</span>
+            <input type="number" id="D-Tm" step="1" min="0" data-i18n-ph="dur.phM"><span class="unit" data-i18n="dur.m">min</span>
           </div>
         </div>
       </div>
       <div class="inline-fields">
         <div class="field">
-          <label for="D-t0"><span data-i18n="t0.label">装药时间</span> <span class="opt" data-i18n="t0.opt.disp">（选填，仅用于显示钟表时刻）</span></label>
+          <label for="D-t0"><span data-i18n="t0.label">Loading time</span> <span class="opt" data-i18n="t0.opt.disp">(optional, clock display only)</span></label>
           <input type="text" id="D-t0" placeholder="07:30" style="width:150px" inputmode="numeric">
         </div>
         <div class="field">
-          <label for="D-qbar"><span data-i18n="qbar.label">每人平均剂量</span>（<span class="qbar-unit">mCi</span>）</label>
-          <input type="number" id="D-qbar" class="qbar-sync" step="0.01" min="0" value="7.26" style="width:110px">
+          <label for="D-qbar"><span data-i18n="qbar.label">Mean activity per patient</span>（<span class="qbar-unit">mCi</span>）</label>
+          <input type="number" id="D-qbar" class="qbar-sync" step="any" min="0" value="7.2781" style="width:110px">
         </div>
       </div>
       <div class="btnrow">
-        <button class="btn" data-example="D" data-i18n="btn.example">填入示例</button>
-        <button class="btn ghost" data-clear="D" data-i18n="btn.clear">清空</button>
+        <button class="btn" data-example="D" data-i18n="btn.example">Load example</button>
+        <button class="btn ghost" data-clear="D" data-i18n="btn.clear">Clear</button>
       </div>
       <p class="hint" data-i18n="hint.D"></p>
     </div>
     <div class="card">
-      <h2 data-i18n="result.h">结果</h2>
+      <h2 data-i18n="result.h">Results</h2>
       <div class="msg" id="D-msg"></div>
       <div class="result-block recommend" aria-live="polite">
-        <div class="result-label" data-i18n="rec.label">建议装药量</div>
+        <div class="result-label" data-i18n="rec.label">Recommended loading activity</div>
         <div class="result-value"><span id="D-rec">—</span><span class="unit act-unit">mCi</span></div>
         <div class="result-sub" id="D-rec-sub"></div>
         <div class="result-sub est-note" id="D-est-sub"></div>
       </div>
       <div class="field eta-field">
-        <label for="D-eta" data-i18n="eta.label">基础安全系数</label>
+        <label for="D-eta" data-i18n="eta.label">Base safety factor</label>
         <div class="btnrow" style="margin:0">
-          <input type="number" id="D-eta" step="0.01" min="0" value="1.21">
+          <input type="number" id="D-eta" step="any" min="0" value="1.22">
           <button class="btn tiny ghost" data-reset-eta="D"></button>
         </div>
-        <p class="eta-src" data-i18n="eta.src">默认值由本中心历史注射数据校准，其他单位请按自身情况调整。</p>
+        <p class="eta-src" data-i18n="eta.src">Default values are the smallest factors reaching the selected coverage target in this centre’s calibration cohort (n=138). Other sites should recalibrate with local historical data.</p>
       </div>
-      <button class="btn ghost" data-copy="D" data-i18n="copy.btn">复制结果摘要</button>
+      <button class="btn ghost" data-copy="D" data-i18n="copy.btn">Copy summary</button>
     </div>
   </div>
 </section>
 
-<!-- ============ 注射明细（输入后逐行显示） ============ -->
 <section class="card detail-card" id="detail-card" style="display:none">
   <h2 id="detail-title"></h2>
   <div class="detail-flex">
     <div class="table-wrap" id="detail-table"></div>
-    <div id="detail-chart"></div>
+    <div class="detail-right">
+      <div class="tradeoff clickable" id="tf-box"></div>
+    </div>
   </div>
   <p class="hint" data-i18n="detail.hint"></p>
 </section>
 
+<section class="card sim-card" id="sim-card">
+  <div class="sim-title-row"><h2 data-i18n="sim.title">Simulation demo</h2><span class="sim-sub" data-i18n="sim.sub"></span></div>
+  <p class="sim-intro" data-i18n="sim.intro"></p>
+  <div class="sim-ctrls" id="sim-ctrls">
+    <div class="field">
+      <label for="sim-N" data-i18n="sim.N">Patients N</label>
+      <input type="number" id="sim-N" step="1" min="6" max="30" value="20">
+    </div>
+    <div class="field">
+      <label for="sim-beta" data-i18n="sim.beta">Arrival punctuality β</label>
+      <div class="sim-beta-row">
+        <input type="range" id="sim-beta" step="0.5" min="3" max="8" value="5">
+        <span class="sim-beta-val" id="sim-beta-val"></span>
+      </div>
+    </div>
+  </div>
+  <div class="sim-btns" id="sim-btns">
+    <button type="button" class="btn" id="sim-play" data-i18n="sim.play">Play</button>
+    <button type="button" class="btn ghost" id="sim-step" data-i18n="sim.step">Next event</button>
+    <button type="button" class="btn ghost" id="sim-skip" data-i18n="sim.skip">Skip to end</button>
+    <button type="button" class="btn ghost" id="sim-reset" data-i18n="sim.reset">Reset</button>
+    <button type="button" class="btn ghost" id="sim-redraw" data-i18n="sim.redraw">Resample</button>
+    <span class="sep"></span>
+    <span class="lbl-in" data-i18n="sim.speed">Speed</span>
+    <div class="seg" id="sim-speed">
+      <button type="button" data-speed="1" class="active">1×</button><button type="button" data-speed="2">2×</button><button type="button" data-speed="4">4×</button>
+    </div>
+    <span class="sim-src" id="sim-src"></span>
+  </div>
+  <div class="sim-top">
+    <div class="sim-box sim-scene">
+      <h3 data-i18n="sim.scene">Scene</h3>
+      <div id="sim-scene"></div>
+    </div>
+    <div class="sim-box sim-gantt-box">
+      <h3 data-i18n="sim.gantt">Patient by patient: plan vs actual</h3>
+      <div class="sim-gantt" id="sim-gantt"></div>
+      <div class="sim-legend" id="sim-legend"></div>
+    </div>
+  </div>
+  <div class="sim-stats" id="sim-stats"></div>
+  <p class="hint" data-i18n="sim.hint"></p>
+</section>
 <footer class="site-foot">
-  <p data-i18n="foot.disclaimer">本工具仅供装药量估算参考，不构成医疗建议。实际装药请遵循本科室操作规程与医嘱。</p>
+  <p data-i18n="foot.disclaimer">This tool is for estimation reference only and does not constitute medical advice. Actual loading must follow your department’s protocols and physician orders.</p>
 </footer>
 
-<noscript><p style="color:#b3261e">JavaScript is required / 本工具需要启用 JavaScript。</p></noscript>
+<div class="tf-tip" id="tf-tip" style="display:none"></div>
+<noscript><p style="color:#b3261e">JavaScript is required.</p></noscript>
 </div>
 
 <script>
@@ -463,70 +608,11 @@
 'use strict';
 
 /* ===== 多语言 ===== */
-var LANG = localStorage.getItem('fdg-lang') || 'zh';
+var LANG = 'en';                             /* 页面只保留英文 */
 var STR = {
-zh: {
-  'app.title':'放射性药物需求估算器',
-  'howto':'用法：选一个页签 → 按提示填入数据 → 取「建议装药量」',
-  'set.isotope':'核素','custom':'自定义',
-  'hl.prefix':'半衰期：','hl.y':'年','hl.mo':'月','hl.d':'日','hl.h':'时','hl.mi':'分','hl.s':'秒',
-  'coeff.title':'每例给药活度','coeff.pre':'= 体重（kg） × ','coeff.unit':' mCi/kg',
-  'coeff.egpre':'示例：70 kg × ',
-  'tab.A':'策略A · 精准计算','tab.A.sub':'需要：每人注射时间 + 体重',
-  'tab.B':'策略B · 平均剂量','tab.B.sub':'需要：每人注射时间',
-  'tab.C':'策略C · 平均时间','tab.C.sub':'需要：每人体重 + 总时长',
-  'tab.D':'策略D · 粗略估算','tab.D.sub':'需要：人数 + 总时长',
-  'input.h':'输入','result.h':'结果',
-  't0.label':'装药时间','t0.opt.req':'（HH:MM *必填）','t0.opt.disp':'（选填，仅用于显示钟表时刻）',
-  'A.data.label':'患者数据（每行一例：注射时间 ＋ 体重 kg）',
-  'A.data.ph':'每行两列，逗号 / 空格 / Tab 分隔，两种时间写法可混用：\n  08:13, 70    ← HH:MM 时间（需填装药时间）＋ 体重 kg\n  43, 70       ← 装药后分钟数 ＋ 体重 kg\n也可从 Excel 直接粘贴两列（时间列在前）\n每例活度按「每例给药活度」由体重自动折算',
-  'B.data.label':'患者注射时间（每行一例）',
-  'B.data.ph':'每行一个注射时间，两种写法可混用：\n  08:13     ← HH:MM（需填装药时间）\n  43        ← 装药后分钟数\n若从 Excel 粘贴了多余列，会被自动忽略',
-  'C.data.label':'患者体重（每行一例，按注射先后顺序，单位 kg）',
-  'C.data.ph':'每行一个体重（kg），按注射先后顺序排列：\n  72\n  58\n  80\n  …\n每例活度按「每例给药活度」由体重自动折算\n若粘贴了“时间＋体重”两列，将自动取体重列',
-  'T.label':'总时长（装药 → 最后一例注射）','dur.h':'时','dur.m':'分','dur.phH':'小时','dur.phM':'分钟',
-  'N.label':'患者人数','qbar.label':'每人平均剂量','set.unit':'单位',
-  'btn.example':'填入示例','btn.clear':'清空',
-  'hint.A':'体重须为正数；患者先后顺序不影响结果。若只有注射时间没有体重 → 请用策略B；只有体重没有时间 → 请用策略C。',
-  'hint.B':'全部患者按同一个平均剂量计算，可在上方「每人平均剂量」中修改，策略D会自动同步；注射时间用 HH:MM 写法时才需要填装药时间。',
-  'hint.C':'策略C不知道每人具体的注射时间，改用等间隔推算：第 1 例按装药时间、最后一例落在总时长处，中间等间隔；只有 1 位患者时间隔等于总时长。装药时间选填，仅用于显示钟表时刻。',
-  'hint.D':'按人数和总时长做等间隔推算：第 1 例按装药时间、最后一例落在总时长处。每人平均剂量与策略B自动同步。装药时间选填，仅用于显示钟表时刻。',
-  'est.note':'其中基础估算量 #v #u（未含安全余量）',
-  'eta.label':'基础安全系数','eta.reset':'恢复内置','eta.src':'默认值由本中心历史注射数据校准，其他单位请按自身情况调整。',
-  'rec.label':'建议装药量','copy.btn':'复制结果摘要',
-  'detail.title':'注射明细',
-  'tbl.time':'注射时间','tbl.plan':'计划注射时间','tbl.act':'注射活度','tbl.cal':'折合到装药时',
-  'tbl.total':'合计',
-  'detail.hint':'「注射活度」是该例在注射时实际给予的活度（体重 × 每例给药活度系数；策略B / D 为每人平均剂量）；「折合到装药时」把各例活度按衰变换算回装药那一刻，各行相加即为基础估算量。右图为瓶内剩余活度（从建议装药量起算，随衰变和逐例注射下降）。',
-  'unit.min':'分钟','unit.h':'小时','unit.min2':'分',
-  'foot.disclaimer':'本工具仅供装药量估算参考，不构成医疗建议。实际装药请遵循本科室操作规程与医嘱。',
-  'msg.noWeightCol':'缺少体重列（kg）','msg.noTimeCol':'缺少注射时间列',
-  'msg.badTime':'“#v”不是有效的时间（应为 HH:MM 或装药后分钟数）','msg.negT':'注射时间不能为负',
-  'msg.badWeight':'体重须为正数（kg）','msg.weightNotFound':'未找到有效的体重（正数，kg）',
-  'msg.t0Needed':'检测到 HH:MM 写法的注射时间，请先填写装药时间；或改用“装药后分钟数”写法（如 43）',
-  'msg.t0Format':'装药时间格式应为 HH:MM（如 07:30）',
-  'msg.wrap':'注射时间早于装药时间，已按次日 +24h 处理，请核对数据',
-  'msg.needWeights':'请填写患者体重列表','msg.needT':'请填写总时长（小时/分钟）','msg.negDurT':'总时长不能为负',
-  'msg.badN':'患者人数须为正整数','msg.T0warn':'总时长为 0：所有患者都按装药时间计算，请确认填写正确',
-  'msg.clockIgnored':'已忽略时间列：策略C按等间隔推算。若每人注射时间完整，改用策略A或B更准确。',
-  'msg.useOther':'提示：只有注射时间请改用策略B，只有体重请改用策略C，只有人数与总时长请改用策略D',
-  'msg.hl':'“半衰期”设置无效：请选择预设核素，或在自定义中填写正数',
-  'msg.coeff':'“每例给药活度”系数须为正数（mCi/kg）','msg.qbar':'“每人平均剂量”须为非负数（mCi）',
-  'msg.eta':'基础安全系数无效：应为非负数','msg.etaLt1':'基础安全系数应 ≥ 1，当前取值 #v，请确认',
-  'msg.empty':'请输入数据，或点击「填入示例」查看输入格式',
-  'rowN':'第#n行',
-  'desc.patients':'#n 例患者','desc.byWeight':'，每例按体重折算活度（#c #u/kg）','desc.t0':'，装药时间 #v',
-  'desc.minMode':'，按装药后分钟数计算','desc.edited':'（已修改）',
-  'desc.B':'，每人平均剂量 #q #u',
-  'desc.C':'，每例按体重折算活度（#c #u/kg），总时长 #T','desc.D':'，总时长 #T，每人平均剂量 #q #u',
-  'sub.eta':'基础安全系数 #e',
-  'sum.head':'【放射性药物需求估算 · #s】','sum.input':'输入：','sum.est':'基础估算量（未含安全余量）= #v #u',
-  'sum.rec':'建议装药量（基础安全系数 #e）= #v #u'
-},
 en: {
   'app.title':'Radiopharmaceutical Demand Estimator',
-  'howto':'How to use: pick a tab → fill in the data → take the “Recommended loading activity”',
-  'set.isotope':'Nuclide','custom':'Custom',
+  'set.title':'Global settings','set.isotope':'Nuclide','custom':'Custom',
   'hl.prefix':'Half-life: ','hl.y':'y','hl.mo':'mo','hl.d':'d','hl.h':'h','hl.mi':'m','hl.s':'s',
   'coeff.title':'Activity per patient','coeff.pre':'= body weight (kg) × ','coeff.unit':' mCi/kg',
   'coeff.egpre':'Example: 70 kg × ',
@@ -549,13 +635,13 @@ en: {
   'hint.B':'All patients use the same mean activity, editable under “Mean activity per patient” above; Strategy D syncs with it. The loading time is required only when times are written as HH:MM.',
   'hint.C':'Strategy C does not know each patient’s actual time, so it assumes an even schedule: patient 1 at the loading time, the last at the total duration, evenly spaced; with a single patient the interval equals the total duration. Loading time is optional and only sets the clock display.',
   'hint.D':'An even schedule is assumed from the patient count and total duration: patient 1 at the loading time, the last at the total duration. Mean activity syncs with Strategy B. Loading time is optional and only sets the clock display.',
-  'est.note':'Base estimate #v #u (before safety factor)',
-  'eta.label':'Base safety factor','eta.reset':'Reset to','eta.src':'Defaults are calibrated on this centre’s historical injection data; other sites should adjust for local practice.',
+  'est.note':'Base estimate #v #u (before safety factor and QC loss)',
+  'eta.label':'Base safety factor','eta.reset':'Reset to','eta.src':'Default values are the smallest factors reaching the selected coverage target in this centre’s calibration cohort (n=138). Other sites should recalibrate with local historical data.',
   'rec.label':'Recommended loading activity','copy.btn':'Copy summary',
   'detail.title':'Injection detail',
   'tbl.time':'Injection time','tbl.plan':'Planned time','tbl.act':'Injected activity','tbl.cal':'At loading time',
   'tbl.total':'Total',
-  'detail.hint':'“Injected activity” is what each patient receives at the injection moment (weight × per-patient coefficient; mean activity for B/D); “At loading time” converts each dose back to the loading moment, and the rows sum to the base estimate. The chart shows the activity left in the vial, starting from the recommended loading and falling as the activity decays and is injected patient by patient.',
+  'detail.hint':'“Injected activity” is what each patient receives at the injection moment (weight × per-patient coefficient; mean activity for B/D); “At loading time” converts each dose back to the loading moment, and the rows sum to the base estimate.',
   'unit.min':'min','unit.h':'h','unit.min2':'min',
   'foot.disclaimer':'This tool is for estimation reference only and does not constitute medical advice. Actual loading must follow your department’s protocols and physician orders.',
   'msg.noWeightCol':'missing weight column (kg)','msg.noTimeCol':'missing injection time column',
@@ -577,14 +663,53 @@ en: {
   'desc.minMode':', times in minutes after loading','desc.edited':' (edited)',
   'desc.B':', mean activity #q #u',
   'desc.C':', activity from body weight (#c #u/kg), total duration #T','desc.D':', total duration #T, mean activity #q #u',
-  'sub.eta':'Base safety factor #e',
-  'sum.head':'[Radiopharmaceutical demand estimate · #s]','sum.input':'Input: ','sum.est':'Base estimate (before safety factor) = #v #u',
-  'sum.rec':'Recommended loading activity (base safety factor #e) = #v #u'
+  'sub.eta':'Base safety factor #e','sub.eps':' · QC loss ε̄(0) #v #u',
+  'sum.head':'[Radiopharmaceutical demand estimate · #s]','sum.input':'Input: ','sum.est':'Base estimate (before safety factor and QC loss) = #v #u',
+  'sum.rec':'Recommended loading activity (base safety factor #e) = #v #u',
+  'sum.eps':'  of which: QC loss ε̄(0) = #e; base safety factor #k × base estimate = #v #u',
+  'sum.note':'Convention: recommended loading = mean QC loss ε̄(0) + base safety factor × base estimate, all decay-corrected to the loading time. Coverage target #p; the built-in base safety factor is the smallest value reaching that target in the calibration cohort (n=138).',
+
+  /* GitHub icon */
+  'gh.label':'GitHub · RadPharm-Prod-Model',
+
+  /* Coverage target and QC loss */
+  'cov.title':'Coverage target','cov.custom':'Custom','cov.note':'Built-in η₀ is the smallest base safety factor that meets this target',
+  'eps.label':'QC loss','eps.title':'Mean batch QC loss ε̄(0): activity lost at loading and QC, added on top of the base estimate',
+  'msg.eps':'“QC loss ε̄(0)” must be non-negative',
+
+  /* Trade-off chart (right column of the injection-detail card, under the activity curve; current strategy only) */
+  'tf.mean':'Mean relative residual (%)','tf.unc':'Uncovered batches (n)','tf.x':'η₀',
+  'tf.builtin':'Built-in η₀ #e','tf.current':'Current η₀ #e','tf.batches':'#n uncovered',
+  'tf.tip':'η₀ <b>#e</b><br>Calibration: coverage <b>#c</b> (#u uncovered) · mean relative residual <b>#r</b><br>Validation: coverage <b>#v</b> (#w uncovered) · mean relative residual <b>#q</b>',
+
+  /* Simulation demo (standalone section at the bottom of the page; random batch) */
+  'sim.title':'Simulation demo','sim.sub':'Plan and execution of one batch',
+  'sim.intro':'On paper, one patient arrives every 12 minutes or so and injections follow in order. In execution some patients arrive early and some late, and each injection takes a different length of time: a queue forms at the injection station, later injections are pushed back, and the vial decays a little longer. Watch the scene on the left and the patient-by-patient plan-versus-actual chart on the right.',
+  'sim.N':'Patients N','sim.beta':'Arrival punctuality β','sim.latePct':'late arrivals #v%',
+  'sim.play':'Play','sim.pause':'Pause','sim.replay':'Replay','sim.step':'Next event','sim.skip':'Skip to end','sim.reset':'Reset','sim.redraw':'Resample','sim.speed':'Speed',
+  'sim.src.random':'Random batch: planned interval #v min',
+  'sim.scene':'Scene','sim.gantt':'Patient by patient: plan vs actual','sim.clock.load':'Loading time','sim.clock.since':'#v min after loading',
+  'sim.ph.plan':'Planning','sim.ph.exec':'Executing','sim.ph.done':'Batch finished',
+  'sim.sc.pending':'Not yet arrived (planned order)','sim.sc.more':'#n more','sim.sc.queueN':'Waiting area · #n','sim.sc.empty':'empty',
+  'sim.sc.waitBegin':'Waiting to start','sim.sc.first':'Patient #n is due at #c',
+  'sim.sc.idle':'Idle','sim.sc.idleNext':'Waiting for #n (due #c)','sim.sc.allDone':'All patients injected',
+  'sim.sc.injecting':'Injecting #n','sim.sc.used':'#a / #b min done',
+  'sim.sc.onStart':'Started on schedule','sim.sc.startLate':'#v min later than planned','sim.sc.startEarly':'#v min earlier than planned',
+  'sim.sc.even':'Duration as planned','sim.sc.over':'#v min longer than planned','sim.sc.under':'#v min shorter than planned',
+  'sim.sc.over2':'→ later patients are delayed','sim.sc.under2':'→ earlier delays are absorbed',
+  'sim.sc.done':'Completed #k / #n','sim.sc.vial':'Activity left in vial','sim.sc.gap':'Loading shortfall','sim.sc.ofLoad':'Loaded #v #u',
+  'sim.early':'Early','sim.ontime':'On time (±1 min)','sim.late':'Late',
+  'sim.lg.plan':'Planned time','sim.lg.ghost':'Planned injection','sim.lg.bar':'Actual injection','sim.lg.delay':'Injection delay (min)',
+  'sim.g.startHint':'Click “Play” or “Next event” to start',
+  'sim.g.planEnd':'Last injection, planned #c','sim.g.realEnd':'actual #c (#d min)',
+  'sim.st.lag':'Latest injection delay','sim.st.late':'#v min late','sim.st.early':'#v min early','sim.st.onPlan':'on schedule',
+  'sim.st.done':'Injections completed','sim.st.queue':'Waiting','sim.st.vial':'Activity left in vial','sim.st.gap':'Loading shortfall','sim.st.planRec':'Planned recommended loading',
+  'sim.hint':'When β changes, the same patients, weights and durations are kept and only arrival deviations and injection times are recomputed. Once the vial runs empty the box shows the loading shortfall: the execution requirement, corrected to the loading time, in excess of what was loaded. It plays once automatically when this section scrolls into view; use “Replay” or “Next event” to go through it event by event.'
 }
 };
 function t(k){
-  var d = STR[LANG];
-  return (d && d[k] !== undefined) ? d[k] : (STR.zh[k] !== undefined ? STR.zh[k] : k);
+  var d = STR.en;
+  return d[k] !== undefined ? d[k] : k;
 }
 function tv(k, map){
   var s = t(k);
@@ -611,16 +736,16 @@ var HL_PARTS = [
   ['hl-h', 60], ['hl-mi', 1], ['hl-s', 1/60]
 ];
 
-/* ===== 活度单位（factor = 该单位折合多少 mCi；dec = 展示小数位） ===== */
+/* ===== 活度单位（factor = 该单位折合多少 MBq；dec = 展示小数位） ===== */
 var ACT_UNITS = [
-  ['Bq',  1/3.7e7, 0], ['kBq', 1/3.7e4, 0], ['MBq', 1/37, 1], ['GBq', 1000/37, 3],
-  ['TBq', 1e6/37, 4], ['μCi', 0.001, 1], ['mCi', 1, 2], ['Ci', 1000, 3]
+  ['Bq',  1e-6, 0], ['kBq', 1e-3, 0], ['MBq', 1, 1], ['GBq', 1e3, 3],
+  ['TBq', 1e6, 4], ['μCi', 37, 1], ['mCi', 37, 2], ['Ci', 3.7e4, 3]
 ];
 var ACT_UNIT = localStorage.getItem('fdg-unit') || 'mCi';
 if (!ACT_UNITS.some(function(u){ return u[0] === ACT_UNIT; })) ACT_UNIT = 'mCi';
 function uFactor(){ for (var i = 0; i < ACT_UNITS.length; i++) if (ACT_UNITS[i][0] === ACT_UNIT) return ACT_UNITS[i][1]; return 1; }
 function uDec(){ for (var i = 0; i < ACT_UNITS.length; i++) if (ACT_UNITS[i][0] === ACT_UNIT) return ACT_UNITS[i][2]; return 2; }
-function fmtAct(x){ return fmt(x / uFactor(), uDec()); }   /* 内部 mCi → 展示单位（factor = 1 单位折合的 mCi 数） */
+function fmtAct(x){ return fmt(x / uFactor(), uDec()); }   /* 内部 MBq → 展示单位（factor = 1 单位折合的 MBq 数） */
 function fmtDisp(x){ return fmt(x, uDec()); }              /* 已是展示单位的数值 */
 function fmtAdaptive(x){                                    /* 小值自动加位，避免被舍成 0 */
   var dec = uDec();
@@ -638,7 +763,31 @@ function sigRound(x, n){
   return Math.round(x*m)/m;
 }
 
-var ETA0 = { A:1.00, B:1.07, C:1.15, D:1.21 };
+/* >>>WEB_DATA */
+/* 由 build_web_data.py 生成，勿手改；重新校准后重跑该脚本 */
+var WD = {"K":138,"n":52,"coef":4.07,"qbar":269.29,"eps0":105.38,"half":109.77,"eta":[1.0,1.01,1.02,1.03,1.04,1.05,1.06,1.07,1.08,1.09,1.1,1.11,1.12,1.13,1.14,1.15,1.16,1.17,1.18,1.19,1.2,1.21,1.22,1.23,1.24,1.25,1.26,1.27,1.28,1.29,1.3,1.31,1.32,1.33,1.34,1.35,1.36,1.37,1.38,1.39,1.4,1.41,1.42,1.43,1.44,1.45,1.46,1.47,1.48,1.49,1.5,1.51,1.52,1.53,1.54,1.55,1.56,1.57,1.58,1.59,1.6,1.61,1.62,1.63,1.64,1.65,1.66,1.67,1.68,1.69,1.7,1.71,1.72,1.73,1.74,1.75,1.76,1.77,1.78,1.79,1.8,1.81,1.82,1.83,1.84,1.85,1.86,1.87,1.88,1.89,1.9,1.91,1.92,1.93,1.94,1.95,1.96,1.97,1.98,1.99,2.0],"cal":{"A":{"mean":[0.8,1.8,2.81,3.81,4.81,5.81,6.81,7.81,8.81,9.81,10.82,11.82,12.82,13.82,14.82,15.82,16.82,17.83,18.83,19.83,20.83,21.83,22.83,23.83,24.84,25.84,26.84,27.84,28.84,29.84,30.84,31.84,32.85,33.85,34.85,35.85,36.85,37.85,38.85,39.86,40.86,41.86,42.86,43.86,44.86,45.86,46.86,47.87,48.87,49.87,50.87,51.87,52.87,53.87,54.88,55.88,56.88,57.88,58.88,59.88,60.88,61.88,62.89,63.89,64.89,65.89,66.89,67.89,68.89,69.9,70.9,71.9,72.9,73.9,74.9,75.9,76.91,77.91,78.91,79.91,80.91,81.91,82.91,83.91,84.92,85.92,86.92,87.92,88.92,89.92,90.92,91.93,92.93,93.93,94.93,95.93,96.93,97.93,98.93,99.94,100.94],"unc":[1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},"B":{"mean":[0.95,1.95,2.96,3.96,4.96,5.97,6.97,7.97,8.97,9.98,10.98,11.98,12.99,13.99,14.99,15.99,17.0,18.0,19.0,20.01,21.01,22.01,23.01,24.02,25.02,26.02,27.03,28.03,29.03,30.03,31.04,32.04,33.04,34.05,35.05,36.05,37.05,38.06,39.06,40.06,41.07,42.07,43.07,44.07,45.08,46.08,47.08,48.09,49.09,50.09,51.09,52.1,53.1,54.1,55.11,56.11,57.11,58.11,59.12,60.12,61.12,62.12,63.13,64.13,65.13,66.14,67.14,68.14,69.14,70.15,71.15,72.15,73.16,74.16,75.16,76.16,77.17,78.17,79.17,80.18,81.18,82.18,83.18,84.19,85.19,86.19,87.2,88.2,89.2,90.2,91.21,92.21,93.21,94.22,95.22,96.22,97.22,98.23,99.23,100.23,101.24],"unc":[59,42,31,22,15,10,5,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},"C":{"mean":[-0.75,0.24,1.22,2.21,3.19,4.18,5.17,6.15,7.14,8.12,9.11,10.1,11.08,12.07,13.05,14.04,15.02,16.01,17.0,17.98,18.97,19.95,20.94,21.93,22.91,23.9,24.88,25.87,26.85,27.84,28.83,29.81,30.8,31.78,32.77,33.76,34.74,35.73,36.71,37.7,38.68,39.67,40.66,41.64,42.63,43.61,44.6,45.59,46.57,47.56,48.54,49.53,50.51,51.5,52.49,53.47,54.46,55.44,56.43,57.42,58.4,59.39,60.37,61.36,62.34,63.33,64.32,65.3,66.29,67.27,68.26,69.25,70.23,71.22,72.2,73.19,74.17,75.16,76.15,77.13,78.12,79.1,80.09,81.08,82.06,83.05,84.03,85.02,86.0,86.99,87.98,88.96,89.95,90.93,91.92,92.91,93.89,94.88,95.86,96.85,97.83],"unc":[90,80,65,55,47,37,27,21,15,12,8,7,5,3,2,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},"D":{"mean":[-0.55,0.43,1.42,2.41,3.4,4.39,5.37,6.36,7.35,8.34,9.32,10.31,11.3,12.29,13.28,14.26,15.25,16.24,17.23,18.22,19.2,20.19,21.18,22.17,23.15,24.14,25.13,26.12,27.11,28.09,29.08,30.07,31.06,32.04,33.03,34.02,35.01,36.0,36.98,37.97,38.96,39.95,40.93,41.92,42.91,43.9,44.89,45.87,46.86,47.85,48.84,49.82,50.81,51.8,52.79,53.78,54.76,55.75,56.74,57.73,58.71,59.7,60.69,61.68,62.67,63.65,64.64,65.63,66.62,67.6,68.59,69.58,70.57,71.56,72.54,73.53,74.52,75.51,76.49,77.48,78.47,79.46,80.45,81.43,82.42,83.41,84.4,85.38,86.37,87.36,88.35,89.34,90.32,91.31,92.3,93.29,94.27,95.26,96.25,97.24,98.23],"unc":[75,70,64,53,47,44,37,33,25,20,15,10,7,6,6,5,4,4,3,2,2,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]}},"val":{"A":{"mean":[0.93,1.93,2.93,3.93,4.93,5.93,6.94,7.94,8.94,9.94,10.94,11.94,12.95,13.95,14.95,15.95,16.95,17.95,18.95,19.96,20.96,21.96,22.96,23.96,24.96,25.96,26.97,27.97,28.97,29.97,30.97,31.97,32.97,33.98,34.98,35.98,36.98,37.98,38.98,39.98,40.99,41.99,42.99,43.99,44.99,45.99,47.0,48.0,49.0,50.0,51.0,52.0,53.0,54.01,55.01,56.01,57.01,58.01,59.01,60.01,61.02,62.02,63.02,64.02,65.02,66.02,67.02,68.03,69.03,70.03,71.03,72.03,73.03,74.03,75.04,76.04,77.04,78.04,79.04,80.04,81.05,82.05,83.05,84.05,85.05,86.05,87.05,88.06,89.06,90.06,91.06,92.06,93.06,94.06,95.07,96.07,97.07,98.07,99.07,100.07,101.07],"unc":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},"B":{"mean":[-0.34,0.65,1.64,2.63,3.62,4.6,5.59,6.58,7.57,8.56,9.55,10.54,11.53,12.51,13.5,14.49,15.48,16.47,17.46,18.45,19.44,20.43,21.41,22.4,23.39,24.38,25.37,26.36,27.35,28.34,29.32,30.31,31.3,32.29,33.28,34.27,35.26,36.25,37.23,38.22,39.21,40.2,41.19,42.18,43.17,44.16,45.15,46.13,47.12,48.11,49.1,50.09,51.08,52.07,53.06,54.04,55.03,56.02,57.01,58.0,58.99,59.98,60.97,61.95,62.94,63.93,64.92,65.91,66.9,67.89,68.88,69.87,70.85,71.84,72.83,73.82,74.81,75.8,76.79,77.78,78.76,79.75,80.74,81.73,82.72,83.71,84.7,85.69,86.67,87.66,88.65,89.64,90.63,91.62,92.61,93.6,94.59,95.57,96.56,97.55,98.54],"unc":[26,23,16,14,11,7,6,4,3,3,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},"C":{"mean":[-0.8,0.18,1.17,2.15,3.14,4.12,5.11,6.09,7.07,8.06,9.04,10.03,11.01,11.99,12.98,13.96,14.95,15.93,16.92,17.9,18.88,19.87,20.85,21.84,22.82,23.81,24.79,25.77,26.76,27.74,28.73,29.71,30.69,31.68,32.66,33.65,34.63,35.62,36.6,37.58,38.57,39.55,40.54,41.52,42.5,43.49,44.47,45.46,46.44,47.43,48.41,49.39,50.38,51.36,52.35,53.33,54.32,55.3,56.28,57.27,58.25,59.24,60.22,61.2,62.19,63.17,64.16,65.14,66.13,67.11,68.09,69.08,70.06,71.05,72.03,73.02,74.0,74.98,75.97,76.95,77.94,78.92,79.9,80.89,81.87,82.86,83.84,84.83,85.81,86.79,87.78,88.76,89.75,90.73,91.71,92.7,93.68,94.67,95.65,96.64,97.62],"unc":[33,29,26,23,21,16,14,10,7,4,3,2,2,2,2,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},"D":{"mean":[-2.01,-1.03,-0.06,0.91,1.88,2.86,3.83,4.8,5.77,6.74,7.72,8.69,9.66,10.63,11.6,12.58,13.55,14.52,15.49,16.47,17.44,18.41,19.38,20.35,21.33,22.3,23.27,24.24,25.21,26.19,27.16,28.13,29.1,30.08,31.05,32.02,32.99,33.96,34.94,35.91,36.88,37.85,38.82,39.8,40.77,41.74,42.71,43.69,44.66,45.63,46.6,47.57,48.55,49.52,50.49,51.46,52.43,53.41,54.38,55.35,56.32,57.3,58.27,59.24,60.21,61.18,62.16,63.13,64.1,65.07,66.04,67.02,67.99,68.96,69.93,70.91,71.88,72.85,73.82,74.79,75.77,76.74,77.71,78.68,79.65,80.63,81.6,82.57,83.54,84.52,85.49,86.46,87.43,88.4,89.38,90.35,91.32,92.29,93.26,94.24,95.21],"unc":[35,33,28,25,24,22,21,18,13,11,10,10,8,7,6,5,4,2,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]}},"sim":{"tau":11.9569,"pMale":0.5659,"nPool":[21,23,24,26,27,28,28,28,29,29,30,30,30,30,30,30,31,31,32,33,34,35,35,36,36,36,36,39,40],"tauPool":[5.88,6.38,7.07,7.42,7.63,7.72,7.97,8.0,8.02,8.17,8.18,8.22,8.27,8.27,8.3,8.32,8.33,8.33,8.37,8.42,8.43,8.45,8.45,8.47,8.53,8.58,8.62,8.62,8.62,8.63,8.63,8.63,8.65,8.65,8.65,8.65,8.67,8.67,8.67,8.67,8.68,8.7,8.7,8.7,8.7,8.73,8.73,8.73,8.73,8.75,8.75,8.75,8.78,8.78,8.78,8.78,8.78,8.8,8.8,8.82,8.82,8.83,8.83,8.83,8.83,8.85,8.85,8.85,8.87,8.87,8.87,8.88,8.88,8.88,8.88,8.88,8.88,8.9,8.9,8.9,8.9,8.92,8.92,8.93,8.93,8.95,8.95,8.98,9.0,9.0,9.0,9.0,9.02,9.02,9.03,9.03,9.03,9.03,9.05,9.05,9.05,9.05,9.05,9.05,9.07,9.07,9.08,9.08,9.1,9.1,9.12,9.12,9.13,9.13,9.13,9.13,9.13,9.15,9.15,9.17,9.17,9.18,9.2,9.22,9.22,9.23,9.23,9.23,9.23,9.23,9.25,9.25,9.25,9.25,9.25,9.27,9.27,9.28,9.28,9.3,9.3,9.32,9.32,9.32,9.35,9.37,9.37,9.37,9.38,9.38,9.38,9.4,9.42,9.42,9.42,9.42,9.42,9.43,9.45,9.47,9.47,9.47,9.47,9.47,9.48,9.48,9.48,9.48,9.48,9.5,9.5,9.52,9.52,9.53,9.53,9.57,9.57,9.58,9.6,9.6,9.6,9.6,9.62,9.63,9.65,9.65,9.67,9.68,9.68,9.7,9.7,9.7,9.72,9.72,9.73,9.75,9.75,9.75,9.75,9.77,9.77,9.8,9.8,9.8,9.82,9.82,9.82,9.83,9.83,9.85,9.85,9.88,9.9,9.9,9.92,9.92,9.93,9.93,9.95,9.95,9.95,9.97,9.97,9.97,10.0,10.0,10.02,10.03,10.05,10.05,10.07,10.07,10.07,10.12,10.12,10.13,10.15,10.18,10.2,10.2,10.22,10.22,10.22,10.23,10.25,10.25,10.27,10.27,10.3,10.33,10.37,10.42,10.43,10.47,10.48,10.48,10.52,10.53,10.55,10.55,10.62,10.62,10.65,10.67,10.68,10.7,10.72,10.72,10.75,10.77,10.85,10.87,10.87,10.92,10.92,10.95,10.95,10.97,11.0,11.02,11.03,11.05,11.08,11.18,11.18,11.2,11.3,11.33,11.33,11.35,11.35,11.4,11.42,11.43,11.48,11.5,11.52,11.52,11.57,11.65,11.67,11.68,11.8,11.8,11.82,11.82,12.07,12.1,12.15,12.23,12.23,12.42,12.53,12.7,12.82,13.0,13.03,13.05,13.15,13.25,13.53,13.6,13.72,14.15,14.33,14.4,14.53,14.55,14.77,15.0,15.05,15.33,15.35,15.7,15.98,16.12,16.18,16.23,16.28,16.28,16.57,16.83,16.97,16.98,17.0,17.07,17.18,17.58,18.07,18.12,18.15,18.2,18.32,18.42,18.42,18.6,18.6,18.62,18.73,19.08,19.08,19.2,19.22,19.28,19.3,19.32,19.35,19.37,19.52,19.7,19.75,19.95,19.98,20.03,20.33,21.32,22.27,22.73,23.12,23.82,24.22,24.62,24.68,24.85,24.9,25.58,25.9,26.55,26.8,27.45,27.48,27.88,29.58,30.83,34.4,34.68,37.42,42.25,44.53,56.73],"biasPool":[-14.72,-12.55,-12.43,-12.16,-11.65,-11.54,-10.0,-9.86,-9.83,-9.82,-9.02,-8.97,-8.83,-8.41,-8.14,-8.02,-8.02,-7.23,-7.03,-6.85,-6.72,-6.69,-6.5,-6.5,-6.34,-6.1,-5.83,-5.83,-5.82,-5.52,-5.48,-5.32,-5.17,-5.1,-4.86,-4.84,-4.81,-4.56,-4.27,-4.1,-3.82,-3.68,-3.67,-3.66,-3.29,-3.12,-2.94,-2.87,-2.85,-2.71,-2.55,-2.47,-2.38,-2.28,-2.24,-2.16,-2.1,-2.06,-1.88,-1.82,-1.82,-1.8,-1.77,-1.75,-1.73,-1.72,-1.72,-1.71,-1.71,-1.7,-1.68,-1.67,-1.65,-1.65,-1.62,-1.57,-1.54,-1.54,-1.52,-1.48,-1.47,-1.46,-1.45,-1.45,-1.44,-1.42,-1.42,-1.39,-1.38,-1.38,-1.37,-1.32,-1.28,-1.28,-1.26,-1.23,-1.23,-1.21,-1.2,-1.19,-1.18,-1.14,-1.14,-1.14,-1.11,-1.03,-0.99,-0.99,-0.99,-0.98,-0.97,-0.94,-0.91,-0.9,-0.89,-0.88,-0.88,-0.87,-0.84,-0.84,-0.84,-0.83,-0.83,-0.82,-0.82,-0.81,-0.8,-0.78,-0.78,-0.76,-0.71,-0.68,-0.68,-0.67,-0.66,-0.65,-0.61,-0.61,-0.61,-0.61,-0.6,-0.6,-0.59,-0.57,-0.55,-0.55,-0.54,-0.54,-0.53,-0.53,-0.53,-0.52,-0.52,-0.49,-0.47,-0.47,-0.47,-0.46,-0.44,-0.44,-0.43,-0.43,-0.43,-0.42,-0.39,-0.39,-0.39,-0.38,-0.37,-0.37,-0.36,-0.36,-0.36,-0.35,-0.35,-0.34,-0.34,-0.33,-0.33,-0.33,-0.31,-0.31,-0.31,-0.3,-0.3,-0.3,-0.29,-0.29,-0.29,-0.28,-0.28,-0.26,-0.26,-0.25,-0.25,-0.24,-0.23,-0.22,-0.2,-0.18,-0.18,-0.17,-0.16,-0.15,-0.15,-0.15,-0.15,-0.15,-0.14,-0.14,-0.13,-0.13,-0.13,-0.13,-0.13,-0.12,-0.12,-0.12,-0.12,-0.12,-0.12,-0.12,-0.11,-0.11,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.1,0.11,0.12,0.12,0.12,0.13,0.13,0.13,0.14,0.14,0.14,0.14,0.15,0.16,0.17,0.17,0.21,0.24,0.24,0.26,0.26,0.27,0.28,0.29,0.31,0.33,0.33,0.34,0.36,0.36,0.38,0.4,0.42,0.42,0.44,0.44,0.45,0.47,0.47,0.48,0.48,0.48,0.48,0.49,0.5,0.53,0.56,0.57,0.59,0.59,0.61,0.66,0.69,0.7,0.75,0.78,0.78,0.82,0.86,0.86,0.87,0.96,0.98,1.0,1.01,1.04,1.06,1.07,1.07,1.13,1.22,1.23,1.28,1.29,1.34,1.35,1.42,1.45,1.46,1.47,1.51,1.58,1.76,1.76,1.96,2.05,2.06,2.2,2.3,2.4,2.45,2.46,2.59,2.6,2.64,2.65,2.68,2.81,2.84,2.89,2.9,2.97,3.0,3.1,3.16,3.57,3.58,3.62,3.69,3.7,3.81,3.9,4.0,4.05,4.08,4.1,4.1,4.11,4.29,4.41,4.54,4.92,4.92,4.94,5.04,5.04,5.12,5.15,5.31,5.38,5.44,5.62,5.75,5.76,5.77,5.88,6.08,6.1,6.13,6.21,6.23,6.24,6.55,6.59,6.65,6.67,6.69,6.69,6.73,6.78,7.0,7.04,7.06,7.06,7.07,7.07,7.32,7.33,7.51,7.65,7.69,7.73,7.77,7.78,7.87,7.91,8.04,8.08,8.1,8.33,8.33,8.33,8.33,8.33,8.42,8.44,8.46,8.48,8.55,8.58,8.67,8.68,8.71,9.2,9.35,9.43,9.43,9.7,9.73,9.73,9.88,9.97,10.13,10.2,10.3,10.39,10.48,10.57,10.58,10.73,10.78,10.81,10.81,10.85,10.97,11.05,11.09,11.17,11.29,11.29,11.29,11.63,11.68,11.86,11.88,11.93,12.0,12.18,12.5,12.78,12.84,12.86,12.89,12.96,12.99,13.04,13.27,13.39,13.69,13.93,14.23,14.24,14.44,14.59,14.64,14.8,14.85,15.17,15.38,15.87,15.88,15.92,16.01,16.24,16.3,16.35,18.32,18.52,18.58,18.64,18.77,18.85,19.0,19.84,19.88,19.91,20.58,20.99,21.57,22.14,22.81,23.42,23.89],"qcPool":[71.05,84.26,84.67,87.53,87.92,88.13,88.56,89.42,89.66,90.14,90.46,90.83,91.09,91.52,92.16,92.2,93.28,94.01,94.08,94.33,94.87,95.28,95.34,95.5,96.43,96.64,96.64,96.68,96.79,97.18,97.29,97.68,97.77,97.87,97.92,98.06,98.11,98.54,98.76,98.96,99.32,99.46,99.53,99.78,99.81,99.99,100.05,100.2,100.22,100.44,100.64,100.64,100.84,101.04,101.05,101.2,101.28,101.38,101.43,101.52,101.56,101.59,101.94,101.99,102.19,102.26,102.28,102.29,103.07,103.14,103.35,103.46,103.48,103.52,103.54,103.74,103.77,103.87,103.91,104.03,104.04,104.57,104.76,104.77,104.79,104.92,104.95,104.98,105.07,105.83,105.9,106.06,106.56,106.82,106.91,107.08,107.14,107.24,107.49,107.51,107.77,107.86,107.87,108.05,108.07,108.14,108.48,108.63,108.76,108.93,108.93,109.03,109.13,109.16,109.21,109.56,109.79,110.01,110.52,110.9,111.0,111.31,111.55,111.6,112.42,112.59,113.4,114.19,114.57,115.35,115.59,115.96,116.48,116.73,116.81,116.82,116.98,117.77,117.91,118.24,118.25,118.79,119.82,120.21,120.49,120.69,121.41,121.56,122.11,122.75,125.98,132.92,135.03,135.9,136.2,136.63,141.4,165.46],"wq":{"m":[35.0,45.0,47.0,48.0,50.0,50.0,50.0,51.0,52.0,52.4,53.0,53.0,54.0,55.0,55.0,55.0,55.0,56.0,56.0,57.0,57.0,57.0,58.0,58.0,58.0,58.0,59.0,59.0,59.0,60.0,60.0,60.0,60.0,60.0,60.0,60.0,60.0,60.0,60.0,60.0,60.0,61.0,61.0,62.0,62.0,62.0,62.0,62.0,62.0,62.0,62.0,63.0,63.0,63.0,63.0,64.0,64.0,64.0,64.0,64.0,65.0,65.0,65.0,65.0,65.0,65.0,65.0,65.0,65.0,65.0,66.0,66.0,66.0,66.0,66.0,67.0,67.0,67.0,67.0,67.0,67.0,68.0,68.0,68.0,68.0,68.0,68.0,69.0,69.0,69.0,69.0,69.0,70.0,70.0,70.0,70.0,70.0,70.0,70.0,70.0,70.0,70.0,70.0,70.0,70.0,70.0,71.0,71.0,71.0,71.0,71.0,72.0,72.0,72.0,72.0,72.0,72.0,72.0,73.0,73.0,73.0,73.9,74.0,74.0,74.0,75.0,75.0,75.0,75.0,75.0,75.0,75.0,75.0,75.0,75.0,75.0,76.0,76.0,76.0,76.0,76.0,77.0,77.0,77.0,78.0,78.0,78.0,78.0,78.0,79.0,79.0,80.0,80.0,80.0,80.0,80.0,80.0,80.0,80.0,80.0,80.0,80.0,81.0,81.0,82.0,82.0,82.0,82.0,82.0,83.0,83.0,83.0,84.0,84.0,85.0,85.0,85.0,85.0,85.0,86.0,86.0,87.0,88.0,88.0,88.1,90.0,90.0,90.0,90.0,91.0,92.0,92.0,94.0,95.0,97.0,100.0,100.0,104.0,107.0,116.0,183.0],"f":[32.0,38.0,40.0,41.0,42.0,43.0,43.0,44.0,45.0,45.0,45.0,45.0,46.0,46.0,47.0,47.0,47.0,48.0,48.0,48.0,48.0,49.0,49.0,49.3,50.0,50.0,50.0,50.0,50.0,50.0,50.0,51.0,51.0,51.0,51.0,51.0,52.0,52.0,52.0,52.0,52.0,52.0,53.0,53.0,53.0,53.0,53.0,53.0,54.0,54.0,54.0,54.0,54.0,55.0,55.0,55.0,55.0,55.0,55.0,55.0,55.0,55.2,56.0,56.0,56.0,56.0,56.0,56.0,57.0,57.0,57.0,57.0,57.0,57.0,57.0,57.0,58.0,58.0,58.0,58.0,58.0,58.0,58.0,58.0,59.0,59.0,59.0,59.0,59.0,60.0,60.0,60.0,60.0,60.0,60.0,60.0,60.0,60.0,60.0,60.0,60.0,60.0,60.0,60.0,60.0,60.0,60.0,61.0,61.0,61.0,61.0,61.0,61.0,61.0,62.0,62.0,62.0,62.0,62.0,62.0,62.0,63.0,63.0,63.0,63.0,63.0,63.0,63.2,64.0,64.0,64.0,64.0,64.0,65.0,65.0,65.0,65.0,65.0,65.0,65.0,65.0,65.0,65.0,66.0,66.0,66.0,66.0,67.0,67.0,67.0,67.0,67.0,67.0,68.0,68.0,68.0,68.0,68.0,68.0,69.0,69.0,70.0,70.0,70.0,70.0,70.0,70.0,70.0,71.0,71.0,71.0,72.0,72.0,72.0,72.0,73.0,73.0,73.0,74.0,74.0,74.3,75.0,75.0,75.0,75.0,76.0,77.0,77.0,78.0,78.0,80.0,80.0,80.0,81.0,82.0,83.0,85.0,86.0,90.0,99.0,124.0]}}};
+/* <<<WEB_DATA */
+
+/* 内置基础安全系数不再硬编码：由校准系数曲线按覆盖目标导出（WD 见上方数据块） */
+var COV = { mode:'99', p:0.99 };          /* 覆盖目标：'99' | '95' | 'custom' */
+var TABS = ['A','B','C','D'];
+function allowUncovered(){ return Math.floor((1 - COV.p) * WD.K + 1e-9); }
+function builtinEta0(s){
+  var allow = allowUncovered(), unc = WD.cal[s].unc;
+  for (var j = 0; j < WD.eta.length; j++) if (unc[j] <= allow) return WD.eta[j];
+  return WD.eta[WD.eta.length - 1];
+}
+/* 默认常数（内部单位 MBq）：MBq 取论文校准值；mCi 给出等值的整洁写法；其余单位由 MBq 换算 */
+var DEF = {
+  coef: { MBq:WD.coef, mCi:0.11 },
+  qbar: { MBq:WD.qbar, mCi:+(WD.qbar/37).toFixed(4) },
+  eps:  { MBq:WD.eps0, mCi:+(WD.eps0/37).toFixed(2) }      /* 质控损耗保留 2 位小数 */
+};
+function defaultDisp(key){
+  var d = DEF[key];
+  if (d[ACT_UNIT] !== undefined) return String(d[ACT_UNIT]);
+  return String(sigRound(d.MBq / uFactor(), 6));
+}
 var NAME = {};
 var WEIGHTS = [72,58,80,65,74,69,83,55,77,61,70,66,88,59,73,64,79,68,85,62,71,75,57,81,67];
 
@@ -651,6 +800,8 @@ function coeffRaw(){ return parseFloat($('set-coeff').value); }
 function coeffVal(){ var v = coeffRaw(); return (Number.isFinite(v) && v > 0) ? v * uFactor() : NaN; }
 function qBarRaw(){ return parseFloat($('B-qbar').value); }
 function qBarVal(){ var v = qBarRaw(); return (Number.isFinite(v) && v >= 0) ? v * uFactor() : NaN; }
+function epsRaw(){ return parseFloat($('set-eps').value); }
+function epsVal(){ var v = epsRaw(); return (Number.isFinite(v) && v >= 0) ? v * uFactor() : NaN; }
 function halfLifeMin(){
   if ($('set-isotope').value !== '__custom'){
     var sel = $('set-isotope').value;
@@ -675,13 +826,12 @@ function lambda(){ var T = halfLifeMin(); return Number.isFinite(T) ? Math.LN2 /
 function fmt(x, d){
   if (!Number.isFinite(x)) return '—';
   if (d === undefined) d = 1;
-  return x.toLocaleString(LANG === 'en' ? 'en-US' : 'zh-CN', { minimumFractionDigits:d, maximumFractionDigits:d });
+  return x.toLocaleString('en-US', { minimumFractionDigits:d, maximumFractionDigits:d });
 }
 
 function fmtHL(min){
   if (!Number.isFinite(min)) return '—';
-  var uD = LANG === 'en' ? 'd' : '天', uH = LANG === 'en' ? 'h' : '小时',
-      uM = LANG === 'en' ? 'min' : '分钟', uS = LANG === 'en' ? 's' : '秒';
+  var uD = 'd', uH = 'h', uM = 'min', uS = 's';
   if (min >= 2*365.25*1440) return fmt(min/(365.25*1440), 2) + ' ' + t('hl.y');
   if (min >= 2*1440) return fmt(min/1440, 2) + ' ' + uD;
   if (min >= 2*60) return fmt(min/60, 2) + ' ' + uH;
@@ -885,13 +1035,16 @@ function settingsMsg(){
   var hlOK = Number.isFinite(halfLifeMin());
   var cOK = Number.isFinite(coeffVal());
   var qbOK = Number.isFinite(qBarVal());
+  var epsOK = Number.isFinite(epsVal());
   $('set-coeff').classList.toggle('invalid', !cOK);
+  $('set-eps').classList.toggle('invalid', !epsOK);
   ['B-qbar','D-qbar'].forEach(function(id){ $(id).classList.toggle('invalid', !qbOK); });
   if (!hlOK) msgs.push(t('msg.hl'));
   if (!cOK) msgs.push(t('msg.coeff'));
   if (!qbOK) msgs.push(t('msg.qbar'));
+  if (!epsOK) msgs.push(t('msg.eps'));
   $('set-msg').innerHTML = msgs.map(function(m){ return '<div class="box err">'+esc(m)+'</div>'; }).join('');
-  return { hlOK:hlOK, cOK:cOK, qbOK:qbOK };
+  return { hlOK:hlOK, cOK:cOK, qbOK:qbOK, epsOK:epsOK };
 }
 
 /* ===== 消息与注射明细 ===== */
@@ -920,76 +1073,10 @@ function renderDetail(){
   /* 合计行 = 结果区的基础估算量，让用户看清最后一列是怎么加起来的 */
   html += '</tbody><tfoot><tr><td colspan="3">' + esc(t('tbl.total')) + '</td><td>' + fmtAct(st.est) + '</td></tr></tfoot></table>';
   $('detail-table').innerHTML = html;
-  renderChart(st);
+  renderTradeoff(activeTab, $('tf-box'));     /* 权衡图：只画当前策略 */
+  /* 表格高度上限取右栏（权衡图）的高度：表格被拉到与权衡图等高，行数多时在表内滚动 */
+  document.querySelector('.detail-flex .table-wrap').style.maxHeight = Math.max(240, document.querySelector('.detail-right').offsetHeight) + 'px';
 }
-
-/* 瓶内剩余活度曲线：从建议装药量起，随衰变连续下降、每例注射瞬间下降 */
-function niceStep(x){
-  if (!Number.isFinite(x) || x <= 0) return 1;
-  var mag = Math.pow(10, Math.floor(Math.log10(x)));
-  var n = x/mag;
-  return (n < 1.5 ? 1 : n < 3.5 ? 2 : n < 7.5 ? 5 : 10) * mag;
-}
-function fmtAxis(v){                       /* v 为内部 mCi，需换算成当前展示单位 */
-  var loc = LANG === 'en' ? 'en-US' : 'zh-CN';
-  return Number((v / uFactor()).toFixed(uDec())).toLocaleString(loc);
-}
-function renderChart(st){
-  var box = $('detail-chart');
-  if (!st || !st.rows || !st.rows.length){ box.innerHTML = ''; return; }
-  var rows = st.rows, t0 = st.t0, N = rows.length;
-  var L0 = st.rec;                        /* 起始：建议装药量 = 基础安全系数 × 基础估算量 */
-  var lam = lambda();
-  var tail = 30;                          /* 末例后再看 30 分钟的衰变 */
-  var tEnd = rows[N-1].t + tail;
-  var W = 460, H = 330, R = 16, T = 30, B = 38;
-  var maxV = L0*1.06;
-  var step = niceStep(maxV/4), yTicks = [], maxLab = 0, vv;
-  for (vv = 0; vv <= maxV + 1e-9; vv += step){
-    yTicks.push(vv);
-    maxLab = Math.max(maxLab, fmtAxis(vv).length);
-  }
-  /* 左边距随 y 轴标签长度自适应，切换单位后长数字不会压进画布 */
-  var Lm = Math.max(48, Math.round(16 + maxLab*6.6));
-  var pw = W-Lm-R, ph = H-T-B;
-  function X(t){ return Lm + t/tEnd*pw; }
-  function Y(v){ return T + ph - Math.max(0, v)/maxV*ph; }
-  /* 采样：衰变段连续下降，注射点瞬时下降；剩余不为负（不足即触底） */
-  var pts = [[0, L0]];
-  var Rcur = L0, tPrev = 0, SEG = 8, k, tt;
-  rows.forEach(function(r){
-    for (k = 1; k <= SEG; k++){
-      tt = tPrev + (r.t - tPrev)*k/SEG;
-      pts.push([tt, Rcur*Math.exp(-lam*(tt - tPrev))]);
-    }
-    Rcur = Math.max(0, Rcur*Math.exp(-lam*(r.t - tPrev)) - r.act);
-    pts.push([r.t, Rcur]);
-    tPrev = r.t;
-  });
-  for (k = 1; k <= 6; k++){
-    tt = tPrev + tail*k/6;
-    pts.push([tt, Rcur*Math.exp(-lam*(tt - tPrev))]);
-  }
-  var svg = '<svg viewBox="0 0 '+W+' '+H+'" xmlns="http://www.w3.org/2000/svg" role="img">';
-  yTicks.forEach(function(v){
-    var yy = Y(v);
-    svg += '<line x1="'+Lm+'" y1="'+yy+'" x2="'+(W-R)+'" y2="'+yy+'" stroke="#e7edf4" stroke-width="1"/>';
-    svg += '<text x="'+(Lm-8)+'" y="'+(yy+4)+'" text-anchor="end" font-size="11" fill="#8b99ab">'+fmtAxis(v)+'</text>';
-  });
-  svg += '<text x="'+Lm+'" y="'+(T-10)+'" font-size="11" fill="#8b99ab">'+esc(ACT_UNIT)+'</text>';
-  var xstep = Math.max(1, Math.ceil(N/5));
-  for (var i = 0; i < N; i += xstep){
-    var xx = X(rows[i].t);
-    var lbl = (t0 === null || Number.isNaN(t0)) ? String(Math.round(rows[i].t)) : fmtClock(t0 + rows[i].t);
-    svg += '<text x="'+xx+'" y="'+(T+ph+16)+'" text-anchor="middle" font-size="11" fill="#8b99ab">'+lbl+'</text>';
-  }
-  var ptsStr = pts.map(function(p){ return X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1); }).join(' ');
-  svg += '<polyline points="'+ptsStr+'" fill="none" stroke="#17539e" stroke-width="2"/>';
-  svg += '<line x1="'+Lm+'" y1="'+(T+ph)+'" x2="'+(W-R)+'" y2="'+(T+ph)+'" stroke="#cfd9e6" stroke-width="1"/>';
-  svg += '</svg>';
-  box.innerHTML = svg;
-}
-
 
 function resetPanel(s){
   $(s+'-rec').textContent='—';
@@ -1084,6 +1171,13 @@ function renderPanel(s){
 
   estSub.textContent = tv('est.note', { v:fmtAct(est), u:ACT_UNIT });
 
+  var eps = epsVal();
+  if (!Number.isFinite(eps)){
+    setMsg(s, [t('msg.eps')], warns, hints);
+    recEl.textContent='—'; recSub.textContent='';
+    state[s]=null; renderDetail();
+    return;
+  }
   var eta = toNum($(s+'-eta').value);
   if (!Number.isFinite(eta) || eta < 0){
     setMsg(s, [t('msg.eta')], warns, hints);
@@ -1092,14 +1186,15 @@ function renderPanel(s){
     return;
   }
   if (eta < 1) warns.push(tv('msg.etaLt1', { v:eta }));
-  var rec = eta * est;
+  var rec = eps + eta * est;              /* 决策式：ε̄(0) + η₀ · Σ Q̂ₚ（同论文 2.3 节） */
   recEl.textContent = fmtAct(rec);
   recSub.textContent = desc + ' · ' + tv('sub.eta', { e:eta.toFixed(2) })
-    + (Math.abs(eta-ETA0[s])>1e-9 ? t('desc.edited') : '');
+    + (Math.abs(eta-builtinEta0(s))>1e-9 ? t('desc.edited') : '')
+    + tv('sub.eps', { v:fmtAct(eps), u:ACT_UNIT });
 
   setMsg(s, [], warns, hints);
   var tLabel = (s==='C'||s==='D') ? t('tbl.plan') : t('tbl.time');
-  state[s] = { est:est, rec:rec, eta:eta, n:n, desc:desc, rows:rows, t0:(Number.isNaN(t0)?null:t0), tLabel:tLabel };
+  state[s] = { est:est, rec:rec, eta:eta, eps:eps, n:n, desc:desc, rows:rows, t0:(Number.isNaN(t0)?null:t0), tLabel:tLabel };
 }
 
 function render(){
@@ -1112,24 +1207,31 @@ function render(){
   if (egUnit) egUnit.textContent = ' ' + ACT_UNIT;
   document.querySelectorAll('.qbar-unit').forEach(function(el){ el.textContent = ACT_UNIT; });
   document.querySelectorAll('.act-unit').forEach(function(el){ el.textContent = ACT_UNIT; });
-  ['A','B','C','D'].forEach(renderPanel);
+  document.querySelectorAll('.eps-unit').forEach(function(el){ el.textContent = ACT_UNIT; });
+  var epsEl = $('set-eps');                 /* 数字输入框预留了微调按钮的宽度：按字符数放宽，末位不被截 */
+  epsEl.style.width = Math.max(78, 40 + String(epsEl.value).length*8.3) + 'px';
+  TABS.forEach(renderPanel);
   renderDetail();
+  renderCov();
+  simSync();
 }
 
 /* ===== 多语言应用 ===== */
 function applyLang(){
-  document.documentElement.lang = LANG === 'en' ? 'en' : 'zh-CN';
+  document.documentElement.lang = 'en';
   document.title = t('app.title');
   document.querySelectorAll('[data-i18n]').forEach(function(el){ el.innerHTML = t(el.getAttribute('data-i18n')); });
   document.querySelectorAll('[data-i18n-ph]').forEach(function(el){ el.placeholder = t(el.getAttribute('data-i18n-ph')); });
+  document.querySelectorAll('[data-i18n-aria]').forEach(function(el){ el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria'))); });
+  document.querySelectorAll('[data-i18n-title]').forEach(function(el){ el.title = t(el.getAttribute('data-i18n-title')); });
+  refreshEtaButtons();
+  NAME.A = t('tab.A'); NAME.B = t('tab.B'); NAME.C = t('tab.C'); NAME.D = t('tab.D');
+}
+function refreshEtaButtons(){
   document.querySelectorAll('[data-reset-eta]').forEach(function(btn){
     var s = btn.getAttribute('data-reset-eta');
-    btn.textContent = t('eta.reset') + ' ' + ETA0[s].toFixed(2);
+    btn.textContent = t('eta.reset') + ' ' + builtinEta0(s).toFixed(2);
   });
-  document.querySelectorAll('.lang-switch button').forEach(function(b){
-    b.classList.toggle('active', b.getAttribute('data-lang') === LANG);
-  });
-  NAME.A = t('tab.A'); NAME.B = t('tab.B'); NAME.C = t('tab.C'); NAME.D = t('tab.D');
 }
 
 /* ===== 示例数据 ===== */
@@ -1162,13 +1264,15 @@ function summaryText(s){
     tv('sum.head', { s:NAME[s] }),
     t('sum.input') + st.desc,
     tv('sum.est', { v:fmtAct(st.est), u:ACT_UNIT }),
-    tv('sum.rec', { e:st.eta.toFixed(2), v:fmtAct(st.rec), u:ACT_UNIT })
+    tv('sum.rec', { e:st.eta.toFixed(2), v:fmtAct(st.rec), u:ACT_UNIT }),
+    tv('sum.eps', { e:fmtAct(st.eps), k:st.eta.toFixed(2), v:fmtAct(st.rec - st.eps), u:ACT_UNIT }),
+    tv('sum.note', { p:(COV.p*100).toFixed(COV.mode === 'custom' ? 1 : 0) + '%' })
   ].join('\n');
 }
 function copySummary(s, btn){
   var text = summaryText(s);
   if (!text) return;
-  function ok(){ btn.textContent = LANG==='en' ? 'Copied ✓' : '已复制 ✓'; setTimeout(function(){ btn.textContent = t('copy.btn'); }, 1500); }
+  function ok(){ btn.textContent = 'Copied ✓'; setTimeout(function(){ btn.textContent = t('copy.btn'); }, 1500); }
   if (navigator.clipboard && navigator.clipboard.writeText){
     navigator.clipboard.writeText(text).then(ok, function(){ fallback(); });
   } else fallback();
@@ -1178,6 +1282,658 @@ function copySummary(s, btn){
     try{ document.execCommand('copy'); ok(); }catch(e){}
     document.body.removeChild(ta);
   }
+}
+
+/* ===== 覆盖目标：在嵌入的校准系数曲线上搜索达到目标的最小基础安全系数 ===== */
+function covPct(){ return (COV.p*100).toFixed(COV.mode === 'custom' ? 1 : 0) + '%'; }
+function renderCov(){
+  document.querySelectorAll('#cov-seg [data-cov]').forEach(function(b){
+    b.classList.toggle('active', COV.mode !== 'custom' && b.getAttribute('data-cov') === COV.mode);
+  });
+  var pIn = toNum($('cov-p').value);
+  $('cov-custom').classList.toggle('active', COV.mode === 'custom');
+  $('cov-p').classList.toggle('invalid', COV.mode === 'custom' && !(pIn >= 50 && pIn <= 100 && Math.abs(pIn/100 - COV.p) < 1e-9));
+  refreshEtaButtons();
+}
+/* 切换覆盖目标 = 换一档内置系数：四个策略的 η₀ 一并重置为新内置值 */
+function setCov(mode, p){
+  if (mode === 'custom'){
+    if (p >= 50 && p <= 100) COV.p = p/100;
+    else { COV.p = 0.97; $('cov-p').value = '97'; }
+  }
+  else COV.p = (mode === '95') ? 0.95 : 0.99;
+  COV.mode = mode;
+  TABS.forEach(function(s){ $(s+'-eta').value = builtinEta0(s).toFixed(2); });
+  render();
+}
+
+/* ===== 画图小工具（权衡图与仿真演示共用） ===== */
+function fx(x){ return x.toFixed(1); }
+/* 估算文字宽度：中日韩字符按 1 em，其余按 0.56 em */
+function tfW(str, fs){
+  var w = 0, i;
+  for (i = 0; i < str.length; i++) w += (str.charCodeAt(i) > 0x2E7F ? fs : fs*0.56);
+  return w;
+}
+/* SVG 文本：fs 字号、w 字重、an 对齐、fill 颜色；halo = 白色描边，压在线上仍可读 */
+function svgText(x, y, str, o){
+  o = o || {};
+  return '<text x="'+fx(x)+'" y="'+fx(y)+'" font-size="'+(o.fs || 12)+'" fill="'+(o.fill || '#8b99ab')+'"'
+    + (o.an ? ' text-anchor="'+o.an+'"' : '') + (o.w ? ' font-weight="'+o.w+'"' : '')
+    + (o.halo ? ' stroke="#fff" stroke-width="4" stroke-linejoin="round" paint-order="stroke"' : '')
+    + '>' + str + '</text>';
+}
+
+/* ===== 权衡图 =====
+   样式同正文图 6：上下两块共用中间的横轴 η₀。上块 = 平均相对残余（蓝线，左 y 轴，0 线即中间横轴），
+   下块 = 未覆盖批次数（红线，右 y 轴，0 在最下）。灰色竖虚线贯穿两块，标示内置值（蓝点、红点各带数值）；
+   用户改过 η₀ 时另加一条深色实线标示当前值。不画网格与说明文字。
+   按容器实际宽度绘制（文字不随图缩放），只画当前策略，放在注射明细卡右栏。 */
+var TF = { ph:190, top:28, bottom:4, minW:300, mTop:50, uTop:100 };   /* 上、下两块等高、无缝拼接；
+   mTop = 上块（平均相对残余）固定的纵轴上限（%），uTop = 下块（未覆盖批次数）固定的纵轴上限（批） */
+var TFG = null;                         /* 最近一次绘制的几何，供悬停与点击定位 */
+function tfGeom(W){
+  var Lm = W < 420 ? 44 : 46, Rm = Lm;  /* 两侧留出竖排的轴标题与刻度数字 */
+  var uT = TF.top, uB = uT + TF.ph, lT = uB, lB = lT + TF.ph;   /* 下块顶边 = 上块底边：两块无缝共享横轴 */
+  return { W:W, Lm:Lm, pw:W - Lm - Rm, uT:uT, uB:uB, lT:lT, lB:lB, h:TF.ph, H:lB + TF.bottom };
+}
+/* 横轴默认 0.998–1.257：两端比刻度 1.00 / 1.25 各多出一点，刻度数字不贴在 y 轴线上；
+   内置值或当前值超出时按 0.05 向上扩展 */
+function tfRange(s, etaCur){
+  var hi = 1.257;
+  [builtinEta0(s), etaCur].forEach(function(e){
+    if (Number.isFinite(e)) hi = Math.max(hi, Math.ceil((e + 0.02)/0.05 - 1e-9)*0.05);
+  });
+  return { lo:0.998, hi:Math.min(2.00, hi) };
+}
+/* η₀ 所在网格点：曲线左连续（[η_j, η_{j+1}) 取 η_j 处的值） */
+function tfIndex(e){
+  var k = Math.floor((e - WD.eta[0])/0.01 + 1e-9);
+  return Math.max(0, Math.min(WD.eta.length - 1, k));
+}
+function tfCovTxt(unc, n){ return fmt((n - unc)/n*100, 1) + '% (' + (n - unc) + '/' + n + ')'; }
+function tfTick(v, step){ return String(step < 1 ? +(v.toFixed(2)) : Math.round(v)); }
+
+function tfSVG(s, etaCur, W){
+  var g = tfGeom(W), Lm = g.Lm, xR = Lm + g.pw, rg = tfRange(s, etaCur), j, v, k, e, yy;
+  var mean = WD.cal[s].mean, unc = WD.cal[s].unc, last = WD.eta.length - 1, j1 = 0;
+  while (j1 < last && WD.eta[j1 + 1] <= rg.hi + 1e-9) j1++;
+  /* 纵轴固定范围：上块 0 至 TF.mTop（25%），下块 0 至 TF.uTop（100 批），不随数据伸缩 */
+  var mTop = TF.mTop, uTop = TF.uTop;
+  var X = function(e){ return Lm + (e - rg.lo)/(rg.hi - rg.lo)*g.pw; };
+  var eb = builtinEta0(s), jb = tfIndex(eb), xb = X(eb);
+  /* 顶部标签（内置值；当前值与之不同时才有）：先试排在同一行，放不下（窄屏 + 较长文案）时分两行，整图随之加高 */
+  var hasCur = Number.isFinite(etaCur) && Math.abs(etaCur - eb) > 1e-9 && etaCur >= rg.lo - 1e-9 && etaCur <= rg.hi + 1e-9;
+  var cur = hasCur ? esc(tv('tf.current', { e:etaCur.toFixed(2) })) : '', wCur = tfW(cur, 11.5) + 16, xc = hasCur ? X(etaCur) : NaN;
+  var bl = esc(tv('tf.builtin', { e:eb.toFixed(2) })), wB = tfW(bl, 11.5) + 16, pb1 = Math.max(Lm, Math.min(xR - wB, xb - wB/2)), pb2 = pb1 + wB, xl = null, stack = false;
+  if (hasCur && xc + wCur/2 > pb1 - 6 && xc - wCur/2 < pb2 + 6){
+    if (xc >= xb){ xl = Math.min(pb2 + 6, xR - wCur); if (xl < pb2 + 6) xl = Math.max(Lm, pb1 - 6 - wCur); }
+    else { xl = Math.max(Lm, pb1 - 6 - wCur); if (xl + wCur > pb1 - 6) xl = Math.min(pb2 + 6, xR - wCur); }
+    if (xl < pb2 + 6 && xl + wCur > pb1 - 6){ stack = true; xl = null; }     /* 两边都放不下：分两行 */
+  }
+  var extra = stack ? 25 : 0;
+  var topU = g.uT + extra, botU = g.uB + extra, topL = g.lT + extra, botL = g.lB + extra, H = g.H + extra;
+  var mStep = TF.mTop/5, uStep = TF.uTop/5;                /* 各 6 个刻度：0、1/5、2/5 … 上限 */
+  var YU = function(y){ return botU - y/mTop*g.h; };       /* 上块：平均相对残余，0 线即中间横轴 */
+  var YR = function(y){ return botL - y/uTop*g.h; };       /* 下块：未覆盖批次数，0 在最下 */
+  TFG = { s:s, W:W, H:H, Lm:Lm, pw:g.pw, uT:topU, lB:botL, lo:rg.lo, hi:rg.hi, X:X, YU:YU, YL:YR };
+  var C = { blue:'#17539e', red:'#c62828', ok:'#0c7a55', frame:'#c4cfdd' };
+  var svg = '<svg viewBox="0 0 '+W+' '+H+'" xmlns="http://www.w3.org/2000/svg" role="img">'
+    + '<defs><clipPath id="tf-cu"><rect x="'+fx(Lm - 1.2)+'" y="'+fx(topU - 1.2)+'" width="'+fx(g.pw + 2.4)+'" height="'+fx(g.h + 2.6)+'"/></clipPath></defs>';
+  /* 上下两块的边框：上块的底边就是中间横轴 */
+  svg += '<rect x="'+fx(Lm)+'" y="'+fx(topU)+'" width="'+fx(g.pw)+'" height="'+fx(g.h)+'" fill="none" stroke="'+C.frame+'"/>';
+  svg += '<rect x="'+fx(Lm)+'" y="'+fx(topL)+'" width="'+fx(g.pw)+'" height="'+fx(g.h)+'" fill="none" stroke="'+C.frame+'"/>';
+  /* 上块左侧刻度（平均相对残余），下块右侧刻度（未覆盖批次数）；不画网格 */
+  for (v = 0; v <= mTop + 1e-9; v += mStep){
+    yy = YU(v);
+    svg += '<line x1="'+fx(Lm)+'" y1="'+fx(yy)+'" x2="'+fx(Lm + 5)+'" y2="'+fx(yy)+'" stroke="'+C.frame+'"/>' + svgText(Lm - 8, yy + 4, tfTick(v, mStep), { an:'end', fs:11.5 });   /* an:end：数字整体落在轴左侧，不压边框 */
+
+  }
+  for (v = 0; v <= uTop + 1e-9; v += uStep){
+    yy = YR(v);
+    svg += '<line x1="'+fx(xR - 5)+'" y1="'+fx(yy)+'" x2="'+fx(xR)+'" y2="'+fx(yy)+'" stroke="'+C.frame+'"/>' + svgText(xR + 8, yy + 4, tfTick(v, uStep), { fs:11.5 });
+  }
+  /* 轴标题沿各自的轴竖排（同正文图 6），颜色与曲线一致 */
+  var midU = (topU + botU)/2 + 4, midL = (topL + botL)/2 + 4;
+  svg += '<g transform="rotate(-90 12 '+fx(midU)+')">' + svgText(12, midU, esc(t('tf.mean')), { an:'middle', fs:11.5, w:700, fill:C.blue }) + '</g>';
+  svg += '<g transform="rotate(90 '+(W - 12)+' '+fx(midL)+')">' + svgText(W - 12, midL, esc(t('tf.unc')), { an:'middle', fs:11.5, w:700, fill:C.red }) + '</g>';
+  /* 曲线：蓝 = 平均相对残余（上块），红 = 未覆盖批次数（下块）；首个网格点的轻微负值裁在横轴处 */
+  var pU = '', pL = '';
+  for (j = 0; j <= j1; j++){
+    pU += fx(X(WD.eta[j])) + ',' + fx(YU(mean[j])) + ' ';
+    pL += fx(X(WD.eta[j])) + ',' + fx(YR(unc[j])) + ' ';
+  }
+  svg += '<polyline points="'+pU+'" fill="none" stroke="'+C.blue+'" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" clip-path="url(#tf-cu)"/>';
+  svg += '<polyline points="'+pL+'" fill="none" stroke="'+C.red+'" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>';
+  /* 内置值：灰色竖虚线贯穿两块 + 两个带白边的点 + 数值 */
+  var yb = YU(mean[jb]), left = xb > Lm + g.pw*0.7, an = left ? 'end' : 'start', dx = left ? -12 : 12;
+  svg += '<line x1="'+fx(xb)+'" y1="'+fx(topU)+'" x2="'+fx(xb)+'" y2="'+fx(botL)+'" stroke="#9aa7b6" stroke-width="1.5" stroke-dasharray="5 4"/>';
+  svg += '<circle cx="'+fx(xb)+'" cy="'+fx(yb)+'" r="5" fill="'+C.blue+'" stroke="#fff" stroke-width="2"/>';
+  svg += svgText(xb + dx, (yb < topU + 14) ? yb + 18 : yb - 10, mean[jb].toFixed(2) + '%', { an:an, fs:13, w:700, fill:C.blue, halo:true });   /* 标在点的上方，不压线 */
+  var yl = YR(unc[jb]), rl = esc(tv('tf.batches', { n:unc[jb] })), rw2 = tfW(rl, 12.5);
+  var ry = (unc[jb] > 0 && yl >= topL + 12) ? yl + 4.5 : yl - 9, rx = xb + dx, k2;
+  if (unc[jb] > 0 && yl < topL + 12){         /* 点贴着下块上边：标注放到点的下方（上方是横轴刻度带），并避开紧邻的下降段 */
+    ry = yl + 16;
+    if (an === 'start'){ for (k2 = jb + 1; k2 <= j1 && unc[k2] >= unc[jb]; k2++); if (k2 <= j1 && X(WD.eta[k2]) < rx + rw2 + 4) rx = X(WD.eta[k2]) + 8; }
+    else { for (k2 = jb - 1; k2 >= 0 && unc[k2] >= unc[jb]; k2--); if (k2 >= 0 && X(WD.eta[k2 + 1]) > rx - rw2 - 4) rx = X(WD.eta[k2]) - 8; }
+  }
+  svg += '<circle cx="'+fx(xb)+'" cy="'+fx(yl)+'" r="5" fill="'+C.red+'" stroke="#fff" stroke-width="2"/>';
+  svg += svgText(rx, ry, rl, { an:an, fs:12.5, w:700, fill:C.red, halo:true });
+  /* 顶部标签：内置值；当前值与之不同时另加一条深色实线、空心点与标签（同一行放不下时分两行） */
+  function pill(cx, str, fill, color, xLeft, row){
+    var w = tfW(str, 11.5) + 16, x = (xLeft === undefined || xLeft === null) ? Math.max(Lm, Math.min(xR - w, cx - w/2)) : xLeft, y0 = row ? 29 : 4;              /* 两行标签都在图框上方：分两行时图框整体下移 25 px，为第二行让位 */
+    return '<rect x="'+fx(x)+'" y="'+y0+'" width="'+fx(w)+'" height="20" rx="10" fill="'+fill+'"/>'
+      + svgText(x + w/2, y0 + 14, str, { an:'middle', fs:11.5, w:700, fill:color });
+  }
+  svg += pill(xb, bl, '#e3f1ea', C.ok, null, 0);
+  if (hasCur){
+    var jc = tfIndex(etaCur);
+    svg += '<line x1="'+fx(xc)+'" y1="'+fx(topU)+'" x2="'+fx(xc)+'" y2="'+fx(botL)+'" stroke="#5f7085" stroke-width="1.5"/>';
+    svg += '<circle cx="'+fx(xc)+'" cy="'+fx(YU(mean[jc]))+'" r="5" fill="#fff" stroke="'+C.blue+'" stroke-width="2.2"/>';
+    svg += '<circle cx="'+fx(xc)+'" cy="'+fx(YR(unc[jc]))+'" r="5" fill="#fff" stroke="'+C.red+'" stroke-width="2.2"/>';
+    svg += pill(xc, cur, '#152436', '#fff', xl, stack ? 1 : 0);
+  }
+  /* 共享横轴：小刻度画在横轴下方，数字紧贴横轴下缘，轴名随横轴居中 */
+  var xm = (rg.hi - rg.lo) > 0.3 ? 0.1 : 0.05, minor = g.pw/((rg.hi - rg.lo)/0.01) >= 8;
+  for (k = Math.ceil((rg.lo - 1e-9)/0.01); ; k++){          /* 小刻度自第一个 0.01 整倍数起 */
+    e = +(k*0.01).toFixed(4);
+    if (e > rg.hi + 1e-9) break;
+    if (minor || k % Math.round(xm*100) === 0)
+      svg += '<line x1="'+fx(X(e))+'" y1="'+fx(botU)+'" x2="'+fx(X(e))+'" y2="'+fx(botU + (k % Math.round(xm*100) === 0 ? 5 : 2.5))+'" stroke="'+C.frame+'"/>';
+  }
+  for (k = Math.ceil((rg.lo - 1e-9)/xm); ; k++){            /* 数字刻度保持 0.05 步长（1.00、1.05 … 1.25） */
+    e = +(k*xm).toFixed(4);
+    if (e > rg.hi + 1e-9) break;
+    svg += svgText(X(e), botU + 13, e.toFixed(2), { an:'middle', fs:11.5, halo:true });
+  }
+  svg += svgText(Lm + g.pw/2, botU + 25, esc(t('tf.x')), { an:'middle', fs:11.5, w:600, fill:'#5f7085', halo:true });
+  /* 悬停辅助线与两个跟随点（由 showTip 更新） */
+  svg += '<g id="tf-hov" style="display:none"><line id="tf-hov-l" y1="'+fx(topU)+'" y2="'+fx(botL)+'" stroke="#152436" stroke-width="1" stroke-dasharray="2 2"/>'
+    + '<circle id="tf-hov-u" r="4.5" fill="#152436" stroke="#fff" stroke-width="1.5"/><circle id="tf-hov-d" r="4.5" fill="#152436" stroke="#fff" stroke-width="1.5"/></g>';
+  return svg + '</svg>';
+}
+/* 只画当前策略；宽度取容器实际宽度，窗口变化时随 render() 重画 */
+function renderTradeoff(s, box){
+  var etaCur = toNum($(s+'-eta').value), cw = box.clientWidth, W = cw > 0 ? Math.max(TF.minW, Math.floor(cw)) : 540;
+  box.setAttribute('data-tf-s', s);
+  box.setAttribute('data-set-eta', s);
+  box.innerHTML = tfSVG(s, etaCur, W);
+}
+/* 悬停 / 点击定位：把指针位置换算为最近的 η₀ 网格点 */
+function tfLocate(ev){
+  var box = ev.target.closest && ev.target.closest('[data-tf-s]');
+  if (!box || !box.querySelector('svg') || !TFG) return null;
+  var svg = box.querySelector('svg'), r = svg.getBoundingClientRect();
+  if (!(r.width > 0)) return null;                      /* 所在卡片不可见时尺寸为 0 */
+  var x = (ev.clientX - r.left)/r.width*TFG.W, y = (ev.clientY - r.top)/r.height*TFG.H;
+  if (!(x >= TFG.Lm && x <= TFG.Lm + TFG.pw && y >= TFG.uT - 34 && y <= TFG.lB + 26)) return null;
+  var eg = TFG.lo + (x - TFG.Lm)/TFG.pw*(TFG.hi - TFG.lo);   /* 指针处的 η₀（横轴两端已延伸出刻度范围） */
+  var k = Math.round((eg - WD.eta[0])/0.01);
+  return { s:box.getAttribute('data-tf-s'), eta:WD.eta[Math.max(0, Math.min(WD.eta.length - 1, k))] };
+}
+function showTip(loc, ev){
+  var tip = $('tf-tip'), hl = $('tf-hov-l');
+  if (!loc || (TFG && TFG.s !== loc.s)){ tip.style.display = 'none'; if (hl) hl.parentNode.style.display = 'none'; return; }
+  var s = loc.s, j = tfIndex(loc.eta), x;
+  tip.innerHTML = tv('tf.tip', {
+    e:loc.eta.toFixed(2), c:tfCovTxt(WD.cal[s].unc[j], WD.K), u:WD.cal[s].unc[j], r:fmt(WD.cal[s].mean[j], 2) + '%',
+    v:tfCovTxt(WD.val[s].unc[j], WD.n), w:WD.val[s].unc[j], q:fmt(WD.val[s].mean[j], 2) + '%'
+  });
+  tip.style.display = 'block';
+  var tw = tip.offsetWidth;
+  x = ev.clientX + 14;
+  if (x + tw > window.innerWidth - 8) x = ev.clientX - tw - 14;
+  tip.style.left = x + 'px';
+  tip.style.top = Math.min(ev.clientY + 16, window.innerHeight - tip.offsetHeight - 8) + 'px';
+  if (hl && TFG){
+    if (loc.eta < TFG.lo - 1e-9 || loc.eta > TFG.hi + 1e-9){ hl.parentNode.style.display = 'none'; return; }
+    x = TFG.X(loc.eta);
+    hl.parentNode.style.display = '';
+    hl.setAttribute('x1', fx(x)); hl.setAttribute('x2', fx(x));
+    $('tf-hov-u').setAttribute('cx', fx(x)); $('tf-hov-u').setAttribute('cy', fx(TFG.YU(WD.cal[s].mean[j])));
+    $('tf-hov-d').setAttribute('cx', fx(x)); $('tf-hov-d').setAttribute('cy', fx(TFG.YL(WD.cal[s].unc[j])));
+  }
+}
+
+/* ===== 仿真演示：计划 → 执行（单批次示意；抽样与调度同 mc.py，仅作展示） =====
+   左边「现场」：时钟、未到 → 候诊区 → 注射台 → 已完成、药瓶液位；患者圆点在区域间平滑移动。
+   右边「逐例对比」：每位患者一行，计划时刻（▾）、实际到达（圆点）、计划注射（虚框）、实际注射（实心条）。
+   页面底部独立板块，不属于任何页签。 */
+var SIM = { base:null, run:null, t:0, playing:false, raf:0, last:0, lastDraw:0, speed:1, beta:5,
+            started:false, visible:true, dirty:false, pos:null, posMs:0, far:0, easeN:0, tm:0, tg:null, st:null, auto:false, rsz:0 };
+var SIM_RATE = 4;                 /* 1× 速度：每秒推进 4 分钟 */
+var SIM_AUTO = true;              /* 首次滚动到本板块时自动播放一遍 */
+var SIM_DEMO_T0 = 450;            /* 随机批次的演示装药时刻 07:30（只用于把相对分钟显示成钟表时刻） */
+var SC = { W:320, H:536 };        /* 现场图画布 */
+var SG = { W:760, minW:560, Lm:46, Rm:14, T:34, B:62 };   /* 逐例对比图：左边距放行号，顶部放刻度与游标，底部放时间刻度和末例标注 */
+
+/* Beta(2, β)：a = 2 时 CDF 有闭式，分位数用二分法求逆 */
+function betaCDF(x, b){ var y = 1 - x; return (b + 1)*(1 - Math.pow(y, b)) - b*(1 - Math.pow(y, b + 1)); }
+function betaPPF(u, b){
+  var lo = 0, hi = 1, k;
+  for (k = 0; k < 50; k++){
+    var mid = (lo + hi)/2;
+    if (betaCDF(mid, b) < u) lo = mid; else hi = mid;
+  }
+  return (lo + hi)/2;
+}
+function lateProb(b){ return 1 - betaCDF(1/3, b); }         /* 迟到比例 P(δ > 0)，δ = −30 + 90·X */
+function arrKind(d){ return d < -1 ? 'early' : (d > 1 ? 'late' : 'ontime'); }   /* 准时：偏差在 ±1 min 内 */
+function pick(a){ return a[Math.floor(Math.random()*a.length)]; }
+function wqSample(tab){                                     /* 分位数表上均匀抽样（线性插值） */
+  var h = (tab.length - 1)*Math.random(), lo = Math.floor(h), hi = Math.min(lo + 1, tab.length - 1);
+  return tab[lo] + (tab[hi] - tab[lo])*(h - lo);
+}
+/* 基础抽样：体重、服务时长、活度偏差、到达偏差的共享均匀数、当批质控损耗；改 β / 耗时情景时保持不变 */
+function simDraw(plan, doses){
+  var n = plan.length, w = [], tau = [], bias = [], u = [], i;
+  for (i = 0; i < n; i++){
+    w.push(wqSample(Math.random() < WD.sim.pMale ? WD.sim.wq.m : WD.sim.wq.f));
+    tau.push(pick(WD.sim.tauPool));
+    bias.push(pick(WD.sim.biasPool));
+    u.push(Math.random());
+  }
+  return { plan:plan, doses:doses, w:w, tau:tau, bias:bias, u:u, qc:pick(WD.sim.qcPool) };
+}
+/* 单注射台调度：已到达患者中计划序号最小者优先（同 mc.py 的 schedule），并记录每次注射的起止时刻 */
+function simSchedule(arrival, service){
+  var n = arrival.length, tInj = new Array(n), order = [], i;
+  for (i = 0; i < n; i++) order.push(i);
+  order.sort(function(a, b){ return arrival[a] - arrival[b] || a - b; });
+  var queue = [], ptr = 0, current = 0, served = 0, events = [];
+  while (served < n){
+    while (ptr < n && arrival[order[ptr]] <= current){ queue.push(order[ptr]); queue.sort(function(a, b){ return a - b; }); ptr++; }
+    if (!queue.length){ current = Math.max(0, arrival[order[ptr]]); continue; }
+    i = queue.shift();
+    tInj[i] = current;
+    events.push({ i:i, start:current, end:current + service[i] });
+    current += service[i];
+    served++;
+  }
+  return { tInj:tInj, events:events };
+}
+/* 执行阶段：叠加到达偏差与服务时长，推演注射时刻与执行总需求（校正至 t₀）
+   ev = 按时间排序的事件流（同一时刻：到达 → 完成 → 开始），供「下一步」逐事件推进使用 */
+function simRun(base, beta, tshift){
+  var n = base.plan.length, lam = lambda(), delta = [], arrival = [], tau = [], act = [], ev = [], i;
+  for (i = 0; i < n; i++){
+    delta.push(-30 + 90*betaPPF(base.u[i], beta));
+    arrival.push(base.plan[i] + delta[i]);
+    tau.push(base.tau[i] + (tshift ? -1 : 0));
+    act.push(base.doses[i]*(1 + base.bias[i]/100));
+  }
+  var sch = simSchedule(arrival, tau), need = base.qc, planEst = 0, dSum = 0, dMax = -Infinity, dMin = Infinity, late = 0, tLast = -Infinity;
+  var ORD = { arrive:0, end:1, start:2 };
+  for (i = 0; i < n; i++){
+    need += act[i]*Math.exp(lam*sch.tInj[i]);
+    planEst += base.doses[i]*Math.exp(lam*base.plan[i]);
+    var d = sch.tInj[i] - base.plan[i];
+    dSum += d; dMax = Math.max(dMax, d); dMin = Math.min(dMin, d);
+    if (delta[i] > 0) late++;
+    tLast = Math.max(tLast, sch.tInj[i] + tau[i]);
+    ev.push({ t:arrival[i], k:'arrive', i:i }, { t:sch.tInj[i], k:'start', i:i }, { t:sch.tInj[i] + tau[i], k:'end', i:i });
+  }
+  ev.sort(function(a, b){ return a.t - b.t || ORD[a.k] - ORD[b.k] || a.i - b.i; });
+  var ea = toNum($('A-eta').value);
+  if (!(ea >= 0)) ea = builtinEta0('A');
+  var eps = epsVal();
+  return { n:n, delta:delta, arrival:arrival, tau:tau, tInj:sch.tInj, act:act, events:sch.events, ev:ev, lam:lam,
+           need:need, planEst:planEst, load:(Number.isFinite(eps) ? eps : 0) + ea*planEst, etaA:ea,
+           meanDelay:dSum/n, maxDelay:dMax, minDelay:dMin, late:late,
+           tPlanEnd:base.plan[n - 1], tRealEnd:sch.tInj[n - 1], tEnd:tLast };
+}
+function simN(){
+  var n = Math.round(toNum($('sim-N').value));
+  return (n >= 6 && n <= 30) ? n : 20;
+}
+function simSigned(x, d){ return (x < 0 ? '−' : '+') + Math.abs(x).toFixed(d === undefined ? 1 : d); }
+function simStop(){
+  if (SIM.playing) $('sim-play').textContent = t('sim.play');
+  SIM.playing = false;
+  cancelAnimationFrame(SIM.raf);
+  clearTimeout(SIM.tm);
+}
+function simRandomBatch(n){
+  var plan = [], i;
+  for (i = 0; i < n; i++) plan.push(i*WD.sim.tau);
+  SIM.base = simDraw(plan, []);
+  $('sim-N').value = n;
+  SIM.t = 0;
+  SIM.started = false;
+  simSync();                 /* 剂量 = 体重 × 当前给药系数，随后重算并绘制 */
+}
+function simBoth(){
+  SIM.run = simRun(SIM.base, SIM.beta, false);
+}
+/* 全局参数（给药活度、核素、ε̄(0)）变化后同步剂量与结果；板块不在视口内时留待滚到再画 */
+function simSync(){
+  if (!SIM.base) return;
+  var c = coeffVal();
+  SIM.base.doses = SIM.base.w.map(function(x){ return Number.isFinite(c) ? x*c : NaN; });
+  simStop();
+  simBoth();
+  if (!Number.isFinite(SIM.t) || SIM.t > SIM.run.tEnd){ SIM.t = 0; SIM.started = false; }
+  if (SIM.visible) simRender();
+  else SIM.dirty = true;
+}
+function simRerun(reset){
+  simStop();
+  if (!SIM.base){ simRender(); return; }
+  simBoth();
+  if (reset || !Number.isFinite(SIM.t) || SIM.t > SIM.run.tEnd){ SIM.t = 0; SIM.started = false; }
+  SIM.pos = null;           /* 情景变了：患者圆点直接就位 */
+  simRender();
+}
+function simRedraw(){
+  simRandomBatch(simN());
+}
+function simToggle(){
+  if (!SIM.run) return;
+  if (SIM.playing){ simStop(); simRender(); return; }
+  if (SIM.t >= SIM.run.tEnd - 1e-6){ SIM.t = 0; SIM.pos = null; }   /* 已播完：从头重播 */
+  SIM.started = true;
+  SIM.playing = true;
+  SIM.last = performance.now();
+  SIM.lastDraw = 0;
+  simRender();
+  SIM.raf = requestAnimationFrame(simTick);
+}
+function simTick(ts){
+  if (!SIM.playing) return;
+  var dt = Math.min(0.1, Math.max(0, (ts - SIM.last)/1000));   /* 切走后回来不跳帧 */
+  SIM.last = ts;
+  SIM.t = Math.min(SIM.run.tEnd, SIM.t + dt*SIM_RATE*SIM.speed);
+  if (SIM.t >= SIM.run.tEnd - 1e-6){ simStop(); SIM.t = SIM.run.tEnd; }
+  if (SIM.visible){
+    if (ts - SIM.lastDraw >= 32 || !SIM.playing){ SIM.lastDraw = ts; simRender(ts); }
+  }
+  if (SIM.playing) SIM.raf = requestAnimationFrame(simTick);
+}
+/* 下一步：跳到下一个事件（到达 / 开始注射 / 完成注射）；播完后再按则从头开始 */
+function simStep(){
+  if (!SIM.run) return;
+  simStop();
+  if (SIM.t >= SIM.run.tEnd - 1e-6){ SIM.t = 0; SIM.pos = null; }
+  else {
+    var next = Infinity, k;
+    for (k = 0; k < SIM.run.ev.length; k++) if (SIM.run.ev[k].t > SIM.t + 1e-6){ next = SIM.run.ev[k].t; break; }
+    SIM.t = Math.min(next, SIM.run.tEnd);
+  }
+  SIM.started = true;
+  simRender();
+  SIM.easeN = 0;
+  clearTimeout(SIM.tm);
+  SIM.tm = setTimeout(simSettle, 16);     /* 不在播放：单独驱动一小段滑动，让圆点滑到目标位置 */
+}
+function simSettle(){
+  if (SIM.playing) return;
+  simRender();
+  if (SIM.far > 0.4 && SIM.easeN++ < 120) SIM.tm = setTimeout(simSettle, 16);   /* 滑到位置为止（标签页被节流时也能走完） */
+}
+/* 此刻每位患者所处的区域；hidden = 超出该区域可显示的名额 */
+function simStates(run, nowT, live){
+  var n = run.n, F = 1e-6, where = [], hidden = [], pend = [], wait = [], done = [], serve = -1, i, w;
+  for (i = 0; i < n; i++){
+    if (!live || run.arrival[i] > nowT + F) w = 'pend';
+    else if (nowT + F >= run.tInj[i] + run.tau[i]) w = 'done';
+    else if (run.tInj[i] <= nowT + F) w = 'serve';
+    else w = 'wait';
+    where[i] = w;
+    if (w === 'pend') pend.push(i);
+    else if (w === 'wait') wait.push(i);
+    else if (w === 'done') done.push(i);
+    else serve = i;
+  }
+  /* 已完成：按实际完成（注射结束）的先后排列，而不是按计划序号 */
+  done.sort(function(a, b){ return (run.tInj[a] + run.tau[a]) - (run.tInj[b] + run.tau[b]) || a - b; });
+  for (i = 0; i < n; i++) hidden[i] = (where[i] === 'pend' && pend.indexOf(i) >= 8) || (where[i] === 'wait' && wait.indexOf(i) >= 10)
+    || (where[i] === 'done' && done.indexOf(i) >= 22);
+  return { where:where, hidden:hidden, pend:pend, wait:wait, done:done, serve:serve };
+}
+function simTargets(st){
+  /* cap = 该区域最多显示的名额；超出的患者停在末位（即“还有 N 人”的位置），轮到显示时从那里滑出 */
+  var tg = [], put = function(list, x0, y, pitch, perRow, cap){
+    var k, kk, col, row;
+    for (k = 0; k < list.length; k++){
+      kk = Math.min(k, cap - 1);
+      col = perRow ? kk % perRow : kk; row = perRow ? Math.floor(kk/perRow) : 0;
+      tg[list[k]] = { x:x0 + col*pitch, y:y + row*pitch };
+    }
+  };
+  put(st.pend, 27, 106, 27, 0, 8);
+  put(st.wait, 38, 170, 27, 0, 10);
+  put(st.done, 26.5, 386, 25, 11, 22);
+  if (st.serve >= 0) tg[st.serve] = { x:62, y:280 };
+  return tg;
+}
+/* 圆点位置向目标缓动（约 0.3 s 到位）；snap = 直接到位 */
+function simPlace(nowMs, snap){
+  var run = SIM.run, tg = SIM.tg, i;
+  if (!SIM.pos || SIM.pos.length !== run.n){
+    SIM.pos = tg.map(function(p){ return { x:p.x, y:p.y, r:11 }; });
+    SIM.posMs = nowMs;
+    return;
+  }
+  var dt = Math.min(0.1, Math.max(0, (nowMs - SIM.posMs)/1000)), k = snap ? 1 : 1 - Math.exp(-dt/0.085), far = 0;
+  for (i = 0; i < run.n; i++){
+    SIM.pos[i].x += (tg[i].x - SIM.pos[i].x)*k;
+    SIM.pos[i].y += (tg[i].y - SIM.pos[i].y)*k;
+    SIM.pos[i].r += ((i === SIM.st.serve ? 30 : 11) - SIM.pos[i].r)*k;
+    far = Math.max(far, Math.abs(tg[i].x - SIM.pos[i].x), Math.abs(tg[i].y - SIM.pos[i].y));
+  }
+  SIM.posMs = nowMs;
+  return far;                    /* 离目标位置的最远距离（px），供滑动循环判断是否到位 */
+}
+/* 瓶内余额：装药时扣当批质控损耗，逐例注射时扣除该例剂量（均折合至装药时刻）；某时刻瓶内活度 = R·e^(−λt)。
+   R < 0 即已用空：小曲线沿 0 画，gap = −R = 装药缺口（执行需求 − 装药量，折合至装药时刻） */
+function simVial(run, nowT, live){
+  var L0 = run.load, out = { L0:L0, now:L0, gap:0, pts:[], short:false };
+  if (!(Number.isFinite(L0) && L0 > 0)) return out;
+  var lam = run.lam, R = L0 - SIM.base.qc, tPrev = 0, k, tt;
+  var put = function(t, r){ out.pts.push([t, Math.max(0, r*Math.exp(-lam*t))]); };
+  put(0, L0); put(0, R);
+  if (live && nowT > 0){
+    run.events.forEach(function(e2){
+      if (e2.start > nowT + 1e-6) return;
+      for (k = 1; k <= 4; k++) put(tPrev + (e2.start - tPrev)*k/4, R);
+      R -= run.act[e2.i]*Math.exp(lam*e2.start);
+      tPrev = e2.start;
+      put(tPrev, R);
+    });
+    for (k = 1; k <= 4; k++) put(tPrev + (nowT - tPrev)*k/4, R);
+    out.now = R*Math.exp(-lam*nowT);
+    out.short = R < -1e-9;
+    out.gap = Math.max(0, -R);
+  }
+  return out;
+}
+/* 注射台右侧的文字：谁在注射、进度、比计划早晚、耗时与计划间隔的比较 */
+function simStationLines(run, nowT, live, st){
+  var F = 1e-6, out = [], i, t0 = SIM_DEMO_T0;
+  if (!live){
+    out.push([ t('sim.sc.waitBegin'), '#5f7085', 700, 13 ]);
+    out.push([ tv('sim.sc.first', { n:1, c:fmtClock(t0 + SIM.base.plan[0]) }), '#5f7085', 400, 12 ]);
+  }
+  else if (st.serve < 0){
+    var nxt = -1;
+    for (i = 0; i < run.n; i++) if (run.arrival[i] > nowT + F){ nxt = i; break; }
+    out.push([ t('sim.sc.idle'), '#5f7085', 700, 13 ]);
+    out.push([ nxt >= 0 ? tv('sim.sc.idleNext', { n:nxt + 1, c:fmtClock(t0 + SIM.base.plan[nxt]) }) : t('sim.sc.allDone'), '#5f7085', 400, 12 ]);
+  }
+  else {
+    var i2 = st.serve, tau = run.tau[i2], used = Math.max(0, Math.min(nowT, run.tInj[i2] + tau) - run.tInj[i2]);
+    var diff = tau - WD.sim.tau, d = run.tInj[i2] - SIM.base.plan[i2], ad = Math.abs(d), af = Math.abs(diff);
+    out.push([ tv('sim.sc.injecting', { n:i2 + 1 }), '#17539e', 700, 13 ]);
+    out.push([ tv('sim.sc.used', { a:used.toFixed(1), b:tau.toFixed(1) }), '#152436', 400, 12.5 ]);
+    out.push([ ad < 0.05 ? t('sim.sc.onStart') : tv(d > 0 ? 'sim.sc.startLate' : 'sim.sc.startEarly', { v:ad.toFixed(1) }),
+               ad < 0.05 ? '#5f7085' : (d > 0 ? '#c26a0c' : '#0c7a55'), 600, 11.5 ]);
+    out.push([ af < 0.05 ? t('sim.sc.even') : tv(diff > 0 ? 'sim.sc.over' : 'sim.sc.under', { v:af.toFixed(1) }),
+               af < 0.05 ? '#5f7085' : (diff > 0 ? '#c26a0c' : '#0c7a55'), 600, 11.5 ]);      /* 耗时与计划间隔的比较 */
+    if (af >= 0.05) out.push([ t(diff > 0 ? 'sim.sc.over2' : 'sim.sc.under2'), diff > 0 ? '#c26a0c' : '#0c7a55', 400, 11.5 ]);
+  }
+  return out;
+}
+function simScene(run, nowT, live, st, vial){
+  var i, F = 1e-6, t0 = SIM_DEMO_T0, finished = live && nowT >= run.tEnd - F;
+  var COL = { early:'#1e9e5a', ontime:'#8fa3bd', late:'#d9821b' };
+  var svg = '<svg viewBox="0 0 '+SC.W+' '+SC.H+'" xmlns="http://www.w3.org/2000/svg" role="img">';
+  /* 时钟与阶段 */
+  svg += svgText(14, 41, fmtClock(t0 + nowT), { fs:30, w:800, fill:'#17539e' });
+  svg += svgText(14, 59, esc(live ? tv('sim.clock.since', { v:Math.round(nowT) }) : t('sim.clock.load')), { fs:11.5 });
+  var ph = !live ? ['#eef2f8', '#5f7085'] : (finished ? ['#e3f1ea', '#0c7a55'] : ['#e3ecf8', '#17539e']);
+  var pt = esc(t(!live ? 'sim.ph.plan' : (finished ? 'sim.ph.done' : 'sim.ph.exec'))), pwd = tfW(pt, 12) + 18;
+  svg += '<rect x="'+fx(SC.W - 12 - pwd)+'" y="17" width="'+fx(pwd)+'" height="24" rx="12" fill="'+ph[0]+'"/>'
+    + svgText(SC.W - 12 - pwd/2, 33, pt, { an:'middle', w:700, fill:ph[1] });
+  /* 未到 */
+  if (st.pend.length) svg += svgText(14, 84, esc(t('sim.sc.pending')), { fs:11.5, w:700, fill:'#5f7085' });
+  if (st.pend.length > 8) svg += svgText(27 + 8*27 + 4, 110, esc(tv('sim.sc.more', { n:st.pend.length - 8 })), { fs:11 });
+  /* 候诊区 */
+  svg += '<rect x="10" y="122" width="300" height="80" rx="12" fill="#fff" stroke="'+(st.wait.length ? '#f0c9a2' : '#e2e8f1')+'"/>';
+  svg += svgText(20, 141, esc(tv('sim.sc.queueN', { n:st.wait.length })), { fs:11.5, w:700, fill:st.wait.length ? '#b5650d' : '#5f7085' });
+  if (!st.wait.length) svg += svgText(160, 174, esc(t('sim.sc.empty')), { an:'middle', fs:12, fill:'#b3bfcd' });
+  /* 注射台：进度环 + 说明文字 */
+  var busy = st.serve >= 0;
+  svg += '<rect x="10" y="212" width="300" height="130" rx="12" fill="'+(busy ? '#eef4fb' : '#f7f9fc')+'" stroke="'+(busy ? '#9db6d8' : '#e2e8f1')+'"/>';
+  svg += '<circle cx="62" cy="280" r="38" fill="#fff" stroke="#e6ecf4" stroke-width="6"/>';
+  if (busy){
+    var pr = Math.max(0, Math.min(1, (nowT - run.tInj[st.serve])/run.tau[st.serve])), cc = 2*Math.PI*38;
+    svg += '<circle cx="62" cy="280" r="38" fill="none" stroke="#17539e" stroke-width="6" stroke-linecap="round" stroke-dasharray="'+fx(pr*cc)+' '+fx(cc)+'" transform="rotate(-90 62 280)"/>';
+  }
+  var L = simStationLines(run, nowT, live, st);
+  for (i = 0; i < L.length; i++) svg += svgText(116, 240 + i*19, esc(L[i][0]), { fs:L[i][3], w:L[i][2], fill:L[i][1] });
+  /* 已完成：按实际完成的先后，自左向右、先上后下；超出名额的人数写在标题行 */
+  var doneTxt = esc(tv('sim.sc.done', { k:st.done.length, n:run.n }));
+  svg += svgText(14, 366, doneTxt, { fs:11.5, w:700, fill:'#5f7085' });
+  if (st.done.length > 22) svg += svgText(14 + tfW(doneTxt, 11.5) + 10, 366, esc(tv('sim.sc.more', { n:st.done.length - 22 })), { fs:11, w:700, fill:'#b5650d' });
+  /* 药瓶：液面高度 = 剩余 / 装药量；右侧为数值与全程小曲线。
+     够用时显示瓶内剩余活度（当前时刻的活度）；用空后瓶内已无药，改显示装药缺口
+     （执行需求折合至装药时刻后超出装药量的部分）。全页的“缺口”都是这一口径，不再另给负的剩余活度 */
+  var L0 = vial.L0, has = Number.isFinite(L0) && L0 > 0, lv = has ? Math.max(0, Math.min(1, vial.now/L0)) : 0, isShort = vial.short;
+  svg += '<rect x="10" y="428" width="300" height="100" rx="12" fill="#fff" stroke="'+(isShort ? '#e9b4b0' : '#e2e8f1')+'"/>';
+  svg += '<rect x="28" y="442" width="28" height="8" rx="2" fill="#93a7c0"/><rect x="33" y="450" width="18" height="8" fill="#dfe6ef"/>';
+  svg += '<defs><clipPath id="sim-vial"><rect x="23" y="458" width="38" height="56" rx="6"/></clipPath></defs>';
+  svg += '<rect x="22" y="457" width="40" height="58" rx="7" fill="#f4f7fb"/>';
+  if (lv > 0) svg += '<rect x="22" y="'+fx(514 - lv*56)+'" width="40" height="'+fx(lv*56 + 1)+'" fill="#7fa9dc" clip-path="url(#sim-vial)"/>';
+  svg += '<rect x="22" y="457" width="40" height="58" rx="7" fill="none" stroke="'+(isShort ? '#d98b84' : '#b9c6d6')+'"/>'
+    + '<rect x="29" y="474" width="26" height="20" rx="2" fill="#fff" stroke="#d5dde8"/>'
+    + '<line x1="33" y1="481" x2="51" y2="481" stroke="#cfd9e6"/><line x1="33" y1="487" x2="45" y2="487" stroke="#cfd9e6"/>';
+  var vt = fmtAct(isShort ? vial.gap : (live ? vial.now : L0)), vcol = isShort ? '#b3261e' : '#17539e';
+  svg += svgText(78, 452, esc(t(isShort ? 'sim.sc.gap' : 'sim.sc.vial')), { fs:11.5, w:700, fill:'#5f7085' });
+  svg += svgText(78, 479, vt, { fs:20, w:800, fill:vcol }) + svgText(78 + tfW(vt, 20) + 4, 479, esc(ACT_UNIT), { fs:11.5 });
+  svg += svgText(78, 498, esc(tv('sim.sc.ofLoad', { v:fmtAct(L0), u:ACT_UNIT })), { fs:11, fill:'#8b99ab' });
+  /* 小曲线：瓶内活度随时间的变化，画到当前时刻；用空后沿 0 */
+  var sx = 196, sy = 446, sw = 104, sh = 68, lastPt = vial.pts[vial.pts.length - 1];
+  svg += '<rect x="'+sx+'" y="'+sy+'" width="'+sw+'" height="'+sh+'" rx="6" fill="#fbfcfe" stroke="#eef2f7"/>';
+  if (lastPt && has){
+    var VX = function(tt){ return sx + 3 + Math.max(0, Math.min(1, tt/run.tEnd))*(sw - 6); };
+    var VY = function(y){ return sy + 3 + (L0 - y)/L0*(sh - 6); };
+    svg += '<polyline points="'+vial.pts.map(function(p){ return fx(VX(p[0])) + ',' + fx(VY(p[1])); }).join(' ')
+      +'" fill="none" stroke="'+vcol+'" stroke-width="1.6" stroke-linejoin="round"/>'
+      + '<circle cx="'+fx(VX(lastPt[0]))+'" cy="'+fx(VY(lastPt[1]))+'" r="2.8" fill="'+vcol+'" stroke="#fff" stroke-width="1.2"/>';
+  }
+  /* 患者圆点（画在最上层）：虚线空心 = 未到；绿 / 灰 / 橙 = 已到达（早到 / 准时 / 迟到）；深蓝 = 注射中；浅蓝 = 已完成 */
+  for (i = 0; i < run.n; i++){
+    if (st.hidden[i]) continue;
+    var p = SIM.pos[i], wh = st.where[i], fill, extra = '', num = '#fff', fs = Math.max(10, Math.min(15, 10.5 + (p.r - 11)*0.25));
+    if (wh === 'pend'){ fill = '#fff'; extra = ' stroke="#b9c6d6" stroke-width="1.5" stroke-dasharray="3 2"'; num = '#8b99ab'; }
+    else if (wh === 'wait') fill = COL[arrKind(run.delta[i])];
+    else if (wh === 'serve') fill = '#17539e';
+    else { fill = '#c9d8ec'; num = '#3d5573'; }
+    svg += '<circle cx="'+fx(p.x)+'" cy="'+fx(p.y)+'" r="'+fx(p.r)+'" fill="'+fill+'"'+extra+'/>'
+      + svgText(p.x, p.y + fs*0.36, String(i + 1), { an:'middle', fs:fs, w:700, fill:num });
+  }
+  return svg + '</svg>';
+}
+/* 逐例对比：每位患者一行。▾ 计划时刻（计划中到达即开始），圆点实际到达，虚框计划注射 [t_i, t_i + τ̄]，实心条实际注射，行末数字为注射延迟 */
+function simGantt(run, nowT, live){
+  var n = run.n, i, F = 1e-6, t0 = SIM_DEMO_T0, tauBar = WD.sim.tau;
+  /* 画布宽度取容器实际宽度（文字不缩放）；比最小宽度还窄（手机）时在框内横向滑动 */
+  var gw = $('sim-gantt').clientWidth, W = gw > 0 ? Math.max(SG.minW, Math.min(SG.W, Math.floor(gw))) : SG.W;
+  var RH = Math.max(24, (SC.H - SG.T - SG.B)/n), yB = SG.T + n*RH, s = Math.min(1, RH/34);
+  var tMin = 0, tMax = Math.max(run.tEnd, run.tPlanEnd + tauBar), pw = W - SG.Lm - SG.Rm, v;
+  for (i = 0; i < n; i++) tMin = Math.min(tMin, run.arrival[i]);
+  tMin = Math.floor(tMin) - 2;
+  tMax += (tMax - tMin)*0.2 + 2;                        /* 右侧留白放行末数字 */
+  var X = function(tt){ return SG.Lm + (tt - tMin)/(tMax - tMin)*pw; };
+  var COL = { early:'#1e9e5a', ontime:'#8fa3bd', late:'#d9821b' };
+  var svg = '<svg viewBox="0 0 '+W+' '+fx(yB + SG.B)+'" xmlns="http://www.w3.org/2000/svg" role="img">';
+  /* 时间刻度：取整点的钟表时刻，上下各标一行（患者多时图可滚动） */
+  var steps = [10, 15, 20, 30, 60, 120, 180, 240, 360], xs = steps[steps.length - 1], k;
+  for (k = 0; k < steps.length; k++) if ((tMax - tMin)/steps[k] <= 8){ xs = steps[k]; break; }
+  for (v = Math.ceil(tMin/xs - 1e-9)*xs; v <= tMax + 1e-9; v += xs){
+    svg += '<line x1="'+fx(X(v))+'" y1="26" x2="'+fx(X(v))+'" y2="'+fx(yB)+'" stroke="#e9eef5"/>'
+      + (X(v) < SG.Lm + 18 || X(v) > W - SG.Rm - 24 ? '' : svgText(X(v), 18, fmtClock(t0 + v), { an:'middle' }) + svgText(X(v), yB + 18, fmtClock(t0 + v), { an:'middle' }));
+  }
+  /* 末例（计划序号最后一例）的注射时刻：计划（灰虚线）与实际（橙虚线），口径同论文的“批次总时长” */
+  var pe = run.tPlanEnd, fin = live && nowT >= run.tEnd - F;
+  svg += '<line x1="'+fx(X(pe))+'" y1="'+SG.T+'" x2="'+fx(X(pe))+'" y2="'+fx(yB)+'" stroke="#b9c6d6" stroke-dasharray="4 4"/>';
+  /* 两条标注各占一行；靠近左右边缘时改为左 /右对齐，避免伸出图外 */
+  function endLabel(x, y, str, o){
+    var w = tfW(str, 12) + 8, an = 'middle';
+    if (x - w/2 < SG.Lm) an = 'start';
+    else if (x + w/2 > W - SG.Rm) an = 'end';
+    return svgText(x + (an === 'start' ? 5 : (an === 'end' ? -5 : 0)), y, str, { an:an, halo:true, w:o && o.w, fill:o && o.fill });
+  }
+  svg += endLabel(X(pe), yB + 36, esc(tv('sim.g.planEnd', { c:fmtClock(t0 + pe) })));
+  if (fin){
+    svg += '<line x1="'+fx(X(run.tRealEnd))+'" y1="'+SG.T+'" x2="'+fx(X(run.tRealEnd))+'" y2="'+fx(yB)+'" stroke="#d9821b" stroke-dasharray="4 4"/>';
+    svg += endLabel(X(run.tRealEnd), yB + 52, esc(tv('sim.g.realEnd', { c:fmtClock(t0 + run.tRealEnd), d:simSigned(run.tRealEnd - pe) })), { w:700, fill:'#b5650d' });
+  }
+  for (i = 0; i < n; i++){
+    var cy = SG.T + (i + 0.5)*RH, plan = SIM.base.plan[i], col = COL[arrKind(run.delta[i])];
+    var xa = X(run.arrival[i]), xp = X(plan);
+    if (i) svg += '<line x1="'+SG.Lm+'" y1="'+fx(cy - RH/2)+'" x2="'+(W - SG.Rm)+'" y2="'+fx(cy - RH/2)+'" stroke="#f1f5f9"/>';
+    svg += svgText(SG.Lm - 8, cy + 4.5*s + 1, '#' + (i + 1), { an:'end' });
+    svg += '<rect x="'+fx(xp + 1)+'" y="'+fx(cy - 0.5)+'" width="'+fx(Math.max(2, X(plan + tauBar) - xp - 2))+'" height="'+fx(15*s)+'" rx="4" fill="#eef2f8" stroke="#a9b8ca" stroke-width="1.1" stroke-dasharray="3 2"/>';
+    var ty = cy - 11*s;
+    svg += '<path d="M'+fx(xp - 4*s)+','+fx(ty - 5*s)+' L'+fx(xp + 4*s)+','+fx(ty - 5*s)+' L'+fx(xp)+','+fx(ty + s)+' Z" fill="#93a7c0"/>';
+    if (live && run.arrival[i] <= nowT + F){
+      svg += '<line x1="'+fx(xp)+'" y1="'+fx(cy - 6.5*s)+'" x2="'+fx(xa)+'" y2="'+fx(cy - 6.5*s)+'" stroke="'+col+'" stroke-width="1.3" stroke-dasharray="2 2" opacity=".7"/>'
+        + '<circle cx="'+fx(xa)+'" cy="'+fx(cy - 6.5*s)+'" r="'+fx(5.5*s)+'" fill="'+col+'" stroke="#fff" stroke-width="1.5"/>';
+    }
+    if (live && run.tInj[i] <= nowT + F){
+      var end = Math.min(nowT, run.tInj[i] + run.tau[i]), done = nowT + F >= run.tInj[i] + run.tau[i], d = run.tInj[i] - plan, ad = Math.abs(d);
+      svg += '<rect x="'+fx(X(run.tInj[i]))+'" y="'+fx(cy - 0.5)+'" width="'+fx(Math.max(2, X(end) - X(run.tInj[i])))+'" height="'+fx(15*s)+'" rx="4" fill="'+(done ? '#b9cbe3' : '#17539e')+'"/>'
+        + svgText(X(run.tInj[i] + run.tau[i]) + 6, cy + 11*s, ad < 0.05 ? '0' : simSigned(d, 1),
+            { fs:Math.max(10, 11.5*s), w:700, fill:ad < 0.05 ? '#a3afbe' : (d > 0 ? '#c26a0c' : '#0c7a55') });
+    }
+  }
+  /* 时间游标：竖线 + 顶部小三角（当前时刻见左侧现场的大时钟） */
+  var xc = X(nowT);
+  svg += '<line x1="'+fx(xc)+'" y1="30" x2="'+fx(xc)+'" y2="'+fx(yB)+'" stroke="#5f7085" stroke-width="1.4"/>'
+    + '<path d="M'+fx(xc - 5)+',23 L'+fx(xc + 5)+',23 L'+fx(xc)+',31 Z" fill="#5f7085"/>';
+  if (!live) svg += svgText(SG.Lm + pw/2, SG.T + n*RH/2 + 5, esc(t('sim.g.startHint')), { an:'middle', fs:14, fill:'#8b99ab', halo:true });
+  return svg + '</svg>';
+}
+function simRender(nowMs){
+  nowMs = nowMs || performance.now();
+  var run = SIM.run, nowT = SIM.t, live = SIM.started, i, F = 1e-6;
+  $('sim-beta-val').textContent = 'β = ' + SIM.beta.toFixed(1) + ' · ' + tv('sim.latePct', { v:(lateProb(SIM.beta)*100).toFixed(1) });
+  $('sim-legend').innerHTML = '<span><i class="sw sw-plan"></i>'+esc(t('sim.lg.plan'))+'</span>'
+    + '<span><i class="sw sw-early"></i>'+esc(t('sim.early'))+'</span><span><i class="sw sw-ontime"></i>'+esc(t('sim.ontime'))+'</span><span><i class="sw sw-late"></i>'+esc(t('sim.late'))+'</span>'
+    + '<span><i class="sw sw-ghost"></i>'+esc(t('sim.lg.ghost'))+'</span><span><i class="sw sw-bar"></i>'+esc(t('sim.lg.bar'))+'</span>'
+    + '<span><b>+8.5</b> '+esc(t('sim.lg.delay'))+'</span>';
+  $('sim-src').textContent = tv('sim.src.random', { v:fmt(WD.sim.tau, 1) });
+  $('sim-play').textContent = t(SIM.playing ? 'sim.pause' : (live && run && nowT >= run.tEnd - F ? 'sim.replay' : 'sim.play'));
+  if (!run){ $('sim-scene').innerHTML = ''; $('sim-gantt').innerHTML = ''; $('sim-stats').innerHTML = ''; return; }
+
+  var st = simStates(run, nowT, live), vial = simVial(run, nowT, live);
+  SIM.st = st; SIM.tg = simTargets(st);
+  SIM.far = simPlace(nowMs, false);
+  $('sim-scene').innerHTML = simScene(run, nowT, live, st, vial);
+  $('sim-gantt').innerHTML = simGantt(run, nowT, live);
+
+  /* 实时指标：当前顺延 = 最近开始的一例的注射延迟 */
+  var lastStart = -Infinity, lag = 0;
+  if (live) for (i = 0; i < run.n; i++) if (run.tInj[i] <= nowT + F && run.tInj[i] >= lastStart){ lastStart = run.tInj[i]; lag = run.tInj[i] - SIM.base.plan[i]; }
+  function stat(k, val, cls){ return '<div class="sim-stat"><div class="k">'+esc(k)+'</div><div class="v'+(cls ? ' ' + cls : '')+'">'+val+'</div></div>'; }
+  var lagCls = Math.abs(lag) < 0.05 ? '' : (lag > 0 ? 'late' : 'early');
+  var lagTxt = !live || lastStart === -Infinity ? t('sim.st.onPlan') : (Math.abs(lag) < 0.05 ? t('sim.st.onPlan') : tv(lag > 0 ? 'sim.st.late' : 'sim.st.early', { v:Math.abs(lag).toFixed(1) }));
+  $('sim-stats').innerHTML = stat(t('sim.st.lag'), esc(lagTxt), lagCls)
+    + stat(t('sim.st.done'), st.done.length + ' / ' + run.n)
+    + stat(t('sim.st.queue'), String(st.wait.length))
+    + stat(t(vial.short ? 'sim.st.gap' : 'sim.st.vial'), fmtAct(vial.short ? vial.gap : (live ? vial.now : vial.L0)) + ' <span style="font-size:12px;font-weight:600">' + esc(ACT_UNIT) + '</span>', vial.short ? 'short' : '')
+    + stat(t('sim.st.planRec'), fmtAct(run.load) + ' <span style="font-size:12px;font-weight:600">' + esc(ACT_UNIT) + '</span>');
 }
 
 /* ===== 事件绑定 ===== */
@@ -1196,15 +1952,20 @@ document.body.addEventListener('click', function(ev){
   var cl = el.closest && el.closest('[data-clear]');
   if (cl){ clearPanel(cl.dataset.clear); return; }
   var rs = el.closest && el.closest('[data-reset-eta]');
-  if (rs){ $(rs.dataset.resetEta+'-eta').value = ETA0[rs.dataset.resetEta].toFixed(2); render(); return; }
+  if (rs){ $(rs.dataset.resetEta+'-eta').value = builtinEta0(rs.dataset.resetEta).toFixed(2); render(); return; }
   var cp = el.closest && el.closest('[data-copy]');
   if (cp){ copySummary(cp.dataset.copy, cp); return; }
-  var lg = el.closest && el.closest('.lang-switch button');
-  if (lg){
-    LANG = lg.getAttribute('data-lang');
-    localStorage.setItem('fdg-lang', LANG);
-    applyLang();
-    render();
+  /* 覆盖目标：预设档 / 自定义 */
+  var cv = el.closest && el.closest('#cov-seg [data-cov]');
+  if (cv){ setCov(cv.getAttribute('data-cov')); return; }
+  if (el.closest && el.closest('#cov-custom')){
+    if (COV.mode !== 'custom') setCov('custom', toNum($('cov-p').value));
+    return;
+  }
+  /* 点击权衡图：把该策略的 η₀ 设为点击处的网格值 */
+  if (el.closest && el.closest('[data-set-eta]')){
+    var loc = tfLocate(ev);
+    if (loc){ $(loc.s+'-eta').value = loc.eta.toFixed(2); render(); }
     return;
   }
 });
@@ -1213,6 +1974,10 @@ document.body.addEventListener('input', function(ev){
     var v = ev.target.value;
     document.querySelectorAll('.qbar-sync').forEach(function(el){ if (el !== ev.target) el.value = v; });
   }
+  if (ev.target && ev.target.id === 'cov-p'){
+    var p = toNum(ev.target.value);
+    if (p >= 50 && p <= 100 && (COV.mode !== 'custom' || Math.abs(p/100 - COV.p) > 1e-9)) setCov('custom', p);
+  }
   render();
 });
 $('set-unit').addEventListener('change', function(){
@@ -1220,9 +1985,11 @@ $('set-unit').addEventListener('change', function(){
   if (newU === ACT_UNIT) return;
   var oldF = uFactor();
   var newF = ACT_UNITS.filter(function(u){ return u[0] === newU; })[0][1];
-  ['set-coeff','B-qbar','D-qbar'].forEach(function(id){
-    var el = $(id), v = parseFloat(el.value);
-    if (Number.isFinite(v)) el.value = sigRound(v * oldF / newF, 6);
+  ['set-coeff','B-qbar','D-qbar','set-eps'].forEach(function(id){
+    var el = $(id), v = parseFloat(el.value), nv;
+    if (!Number.isFinite(v)) return;
+    nv = v * oldF / newF;
+    el.value = (id === 'set-eps' && nv >= 10) ? +nv.toFixed(2) : sigRound(nv, 6);   /* 质控损耗保留 2 位小数 */
   });
   ACT_UNIT = newU;
   localStorage.setItem('fdg-unit', ACT_UNIT);
@@ -1230,10 +1997,70 @@ $('set-unit').addEventListener('change', function(){
 });
 document.body.addEventListener('change', render);
 
+/* ===== 权衡图：悬停提示；窗口宽度变化时按新宽度重画 ===== */
+document.addEventListener('mousemove', function(ev){ showTip(tfLocate(ev), ev); });
+/* 只有宽度变化才重画：手机滚动时地址栏收放会触发 resize（只改高度），不应打断正在播放的动画 */
+var lastWinW = window.innerWidth;
+window.addEventListener('resize', function(){
+  if (window.innerWidth === lastWinW) return;
+  lastWinW = window.innerWidth;
+  clearTimeout(SIM.rsz);
+  SIM.rsz = setTimeout(function(){ render(); simRender(); }, 160);     /* 逐例图不在视口内时也要按新宽度重画一次 */
+});
+
+/* ===== 仿真板块控件：事件不冒泡到全局 render，避免拖动滑块时重绘计算面板 ===== */
+(function(){
+  var card = $('sim-card');
+  card.addEventListener('input', function(ev){
+    ev.stopPropagation();
+    var id = ev.target.id;
+    if (id === 'sim-beta'){ SIM.beta = toNum(ev.target.value) || 5; simRerun(true); }
+    else if (id === 'sim-N' && simN() === Math.round(toNum(ev.target.value))) simRandomBatch(simN());
+  });
+  card.addEventListener('change', function(ev){ ev.stopPropagation(); });
+  card.addEventListener('click', function(ev){
+    var b;
+    if (ev.target.closest('#sim-play')) simToggle();
+    else if (ev.target.closest('#sim-step')) simStep();
+    else if (ev.target.closest('#sim-skip')){ simStop(); if (SIM.run){ SIM.t = SIM.run.tEnd; SIM.started = true; SIM.pos = null; simRender(); } }
+    else if (ev.target.closest('#sim-reset')) simRerun(true);
+    else if (ev.target.closest('#sim-redraw')) simRedraw();
+    else if ((b = ev.target.closest('#sim-speed [data-speed]'))){
+      SIM.speed = +b.getAttribute('data-speed');
+      document.querySelectorAll('#sim-speed [data-speed]').forEach(function(x){ x.classList.toggle('active', x === b); });
+    }
+  });
+  document.addEventListener('visibilitychange', function(){ if (document.hidden && SIM.playing){ simStop(); SIM.dirty = true; simRender(); } });
+})();
+
+/* 默认常数的显示值按当前单位给出（MBq / mCi 为论文值的整洁写法），η₀ 取当前覆盖目标的内置值 */
+function initDefaults(){
+  $('set-coeff').value = defaultDisp('coef');
+  $('B-qbar').value = $('D-qbar').value = defaultDisp('qbar');
+  $('set-eps').value = defaultDisp('eps');
+  TABS.forEach(function(s){ $(s+'-eta').value = builtinEta0(s).toFixed(2); });
+}
+
 initIsotopeSelect();
 initUnitSelect();
+initDefaults();
 applyLang();
 render();
+simRandomBatch(simN());       /* 仿真板块不属于页签：页面加载即准备一个随机批次 */
+
+/* 仿真板块进入视口才绘制；其顶部进入视口上半部时自动播放一遍（SIM_AUTO）。
+   触发条件按“板块顶部位置”而不是“露出比例”：手机上板块比视口高得多，露出比例到不了三成 */
+if ('IntersectionObserver' in window){
+  new IntersectionObserver(function(entries){
+    var en = entries[entries.length - 1];
+    SIM.visible = en.isIntersecting;
+    if (SIM.visible){
+      SIM.pos = null;
+      if (SIM.dirty){ SIM.dirty = false; simRender(); }
+      if (SIM_AUTO && !SIM.auto && !SIM.started && en.boundingClientRect.top < window.innerHeight*0.45){ SIM.auto = true; simToggle(); }
+    }
+  }, { threshold:[0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.75, 0.9] }).observe($('sim-card'));
+}
 })();
 </script>
 </body>
